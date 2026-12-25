@@ -1,0 +1,6 @@
+<UserControl x:Class="DenisB.TagPlugins.Jira.Settings.JiraSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MaxHeight="900">
+  <Grid />
+</UserControl>

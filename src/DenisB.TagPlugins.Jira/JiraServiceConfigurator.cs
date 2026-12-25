@@ -1,4 +1,5 @@
 using DenisB.TagPlugins.Jira.Settings;
+using Finkit.ManicTime.Common.TagSources;
 using ManicTime;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,8 @@ namespace DenisB.TagPlugins.Jira {
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services) {
       services.AddSingleton<IConnectionStore, HostConnectionStore>();
+      services.AddSingleton<ITagSource, JiraTagSource>();
+      services.AddTransient<ITagSourceSettingsViewModel, JiraSettingsViewModel>();
     }
   }
 }
