@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using System.Dynamic;
+using System.Linq;
+using System.Threading;
+using DenisB.TagPlugins.Jira.Settings;
+using Finkit.ManicTime.Common.TagSources;
+
+namespace DenisB.TagPlugins.Jira.Tests.Support {
+  /// <summary>
+  /// Holds connections in memory, each in the JSON form in which ManicTime stores it. A test therefore sees a field that
+  /// gets lost on the way to the store.
+  /// </summary>
+  public class TestConnectionStore : IConnectionStore {
+    private readonly Lock _lock = new();
+    private readonly List<Record> _records = [];
+
+    /// <summary>The number of calls of <see cref="Save"/>.</summary>
+    public int SaveCount { get; private set; }
+
+    /// <summary>Stores a new connection.</summary>
+    public JiraConnection Add(string name, ITagSourceSettings settings) {
+      lock (_lock) {
+        var connection = new JiraConnection(_records.Count + 1, name, settings);
+        _records.Add(Record.From(connection));
+        return connection;
+      }
+    }
+
+    /// <summary>Returns the settings of a connection as ManicTime stores them, by field name.</summary>
+    public IDictionary<string, object?> GetStoredSettings(int id) {
+      lock (_lock) {
+        return _records.Single(record => record.Id == id).Settings;
+      }
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<JiraConnection> GetConnections() {
+      lock (_lock) {
+        return [.. _records.Select(record => record.ToConnection())];
+      }
+    }
+
+    /// <inheritdoc />
+    public void Save(JiraConnection connection) {
+      lock (_lock) {
+        _records[_records.FindIndex(record => record.Id == connection.Id)] = Record.From(connection);
+        SaveCount++;
+      }
+    }
+
+    /// <summary>A connection in its stored form.</summary>
+    private sealed record Record(int Id, string Name, System.Type SettingsType, ExpandoObject Settings) {
+      public static Record From(JiraConnection connection) {
+        return new Record(
+            connection.Id,
+            connection.Name,
+            connection.Settings.GetType(),
+            TagSourceInstanceDocument.CreateSettings(connection.Settings));
+      }
+
+      public JiraConnection ToConnection() {
+        var document = new TagSourceInstanceDocument(Id, "", Name, [], false, Settings, default, "");
+        return new JiraConnection(Id, Name, document.GetSettings(SettingsType));
+      }
+    }
+  }
+}
