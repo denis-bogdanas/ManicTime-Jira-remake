@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/DenisB.TagPlugins.Jira/DenisB.TagPlugins.Jira.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DenisB.TagPlugins.Jira.Tests/DenisB.TagPlugins.Jira.Tests.csproj" />
+  </Folder>
 </Solution>

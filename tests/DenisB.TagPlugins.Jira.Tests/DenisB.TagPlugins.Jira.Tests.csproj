@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The tests also run on a machine that has only a newer .NET runtime. -->
+    <RollForward>Major</RollForward>
+    <UseWPF>true</UseWPF>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\src\DenisB.TagPlugins.Jira\DenisB.TagPlugins.Jira.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <HostAssembly Include="Finkit.ManicTime.Client" />
+    <HostAssembly Include="Finkit.ManicTime.Common" />
+    <HostAssembly Include="Finkit.ManicTime.Shared" />
+    <HostAssembly Include="ManicTime.Api" />
+  </ItemGroup>
+
+  <!-- The tests load the host assemblies from this folder (see Support\HostAssemblyResolver.cs). -->
+  <ItemGroup>
+    <AssemblyMetadata Include="ManicTimeDir" Value="$(ManicTimeDir)" />
+  </ItemGroup>
+
+  <!--
+    Every build runs the tests, and a failed test fails the build.
+
+      dotnet build                       runs all tests
+      dotnet build -p:TestCase=T5.5-3    runs the tests of one test case id
+      dotnet build -p:RunTests=false     builds without running the tests
+  -->
+  <Target Name="RunTestsAfterBuild"
+          AfterTargets="Build"
+          Condition="'$(RunTests)' != 'false' And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_TestFilter Condition="'$(TestCase)' != ''">-trait "Case=$(TestCase)"</_TestFilter>
+    </PropertyGroup>
+    <Exec Command="dotnet exec &quot;$(TargetPath)&quot; -noLogo $(_TestFilter)"
+          WorkingDirectory="$(TargetDir)" />
+  </Target>
+
+</Project>

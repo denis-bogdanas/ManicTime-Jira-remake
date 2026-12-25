@@ -2,7 +2,7 @@
 
 A plugin for [ManicTime](https://www.manictime.com) that imports Jira tasks as tags and saves tagged time to Jira as worklogs. It is an independent plugin, not made by ManicTime.
 
-The plugin is under development. The repository holds the build setup and no working function.
+The plugin is under development. The repository holds the build and test setup and no working function.
 
 ## Build
 
@@ -24,6 +24,22 @@ The build looks for ManicTime in `%ProgramFiles%\ManicTime`. When ManicTime is i
 
 ```powershell
 dotnet build -p:ManicTimeDir="D:\Apps\ManicTime"
+```
+
+## Tests
+
+The build runs the automated tests and fails when a test fails. The tests need no Jira account and no running ManicTime.
+
+A test that implements a case of the test plans carries the id of the case. This command runs the tests of one case:
+
+```powershell
+dotnet build -p:TestCase=T5.5-3
+```
+
+This command builds without running the tests:
+
+```powershell
+dotnet build -p:RunTests=false
 ```
 
 ## Code style

@@ -5,6 +5,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- Packages of the test projects. -->
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
   <!-- Packages that every project references. -->
   <ItemGroup>
     <!-- Checks the column limit of .editorconfig (rule RCS0056). -->
