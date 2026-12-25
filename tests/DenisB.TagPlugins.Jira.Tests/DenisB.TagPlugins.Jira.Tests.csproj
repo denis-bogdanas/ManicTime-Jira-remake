@@ -18,6 +18,8 @@
     <HostAssembly Include="Finkit.ManicTime.Common" />
     <HostAssembly Include="Finkit.ManicTime.Shared" />
     <HostAssembly Include="ManicTime.Api" />
+    <HostAssembly Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <HostAssembly Include="Newtonsoft.Json" />
   </ItemGroup>
 
   <!-- The tests load the host assemblies from this folder (see Support\HostAssemblyResolver.cs). -->

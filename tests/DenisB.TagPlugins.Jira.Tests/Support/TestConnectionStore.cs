@@ -13,6 +13,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
   public class TestConnectionStore : IConnectionStore {
     private readonly Lock _lock = new();
     private readonly List<Record> _records = [];
+    private int _lastId;
 
     /// <summary>The number of calls of <see cref="Save"/>.</summary>
     public int SaveCount { get; private set; }
@@ -20,9 +21,16 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     /// <summary>Stores a new connection.</summary>
     public JiraConnection Add(string name, ITagSourceSettings settings) {
       lock (_lock) {
-        var connection = new JiraConnection(_records.Count + 1, name, settings);
+        var connection = new JiraConnection(++_lastId, name, settings);
         _records.Add(Record.From(connection));
         return connection;
+      }
+    }
+
+    /// <summary>Removes a connection.</summary>
+    public void Remove(int id) {
+      lock (_lock) {
+        _records.RemoveAll(record => record.Id == id);
       }
     }
 
