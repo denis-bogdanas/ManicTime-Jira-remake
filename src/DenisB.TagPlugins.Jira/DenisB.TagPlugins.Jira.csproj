@@ -13,4 +13,32 @@
     <HostAssembly Include="ManicTime.Api" />
   </ItemGroup>
 
+  <!--
+    The plugin package.
+
+    ManicTime loads a plugin from a folder that is named after the plugin id and holds
+    PluginSpec.json, the plugin assembly under Lib and, optionally, PluginIcon.png. Every
+    build writes that folder to artifacts\package. PluginSpec.json in this folder is the
+    template of the packaged file: the build puts the version of the plugin in place of
+    {Version}.
+  -->
+  <PropertyGroup>
+    <PluginId>DenisB.TagSource.Jira</PluginId>
+    <PluginPackageDir>$(ArtifactsPath)\package\$(PluginId)\</PluginPackageDir>
+  </PropertyGroup>
+
+  <Target Name="BuildPluginPackage" AfterTargets="Build">
+    <PropertyGroup>
+      <_PluginSpecTemplate>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\PluginSpec.json'))</_PluginSpecTemplate>
+      <_PluginSpec>$(_PluginSpecTemplate.Replace('{Version}', '$(Version)').TrimEnd())</_PluginSpec>
+    </PropertyGroup>
+    <RemoveDir Directories="$(PluginPackageDir)" />
+    <WriteLinesToFile File="$(PluginPackageDir)PluginSpec.json" Lines="$(_PluginSpec)" Overwrite="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\PluginIcon.png"
+          DestinationFolder="$(PluginPackageDir)"
+          Condition="Exists('$(MSBuildProjectDirectory)\PluginIcon.png')" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginPackageDir)Lib" />
+    <Message Importance="high" Text="$(PluginId) -&gt; $(PluginPackageDir)" />
+  </Target>
+
 </Project>

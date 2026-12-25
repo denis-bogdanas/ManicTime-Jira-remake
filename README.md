@@ -18,7 +18,7 @@ Run in the repository root:
 dotnet build
 ```
 
-The build writes the plugin assembly to `artifacts\bin\DenisB.TagPlugins.Jira\debug\DenisB.TagPlugins.Jira.dll`.
+The build writes the plugin package, the folder that ManicTime loads a plugin from, to `artifacts\package\DenisB.TagSource.Jira`.
 
 The build looks for ManicTime in `%ProgramFiles%\ManicTime`. When ManicTime is installed in another folder, name the folder in the build setting `ManicTimeDir`:
 
