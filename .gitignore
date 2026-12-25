@@ -1,2 +1,13 @@
 # Local Claude Code notes, per machine
 CLAUDE.local.md
+
+# Build output
+artifacts/
+
+# IDE files
+.vs/
+.idea/
+*.user
+
+# Private data of the live test suite
+live-tests.local.json

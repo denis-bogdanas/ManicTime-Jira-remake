@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <!-- The ManicTime assemblies the plugin compiles against (see Directory.Build.targets). -->
+  <ItemGroup>
+    <HostAssembly Include="Finkit.ManicTime.Client" />
+    <HostAssembly Include="Finkit.ManicTime.Common" />
+    <HostAssembly Include="Finkit.ManicTime.Shared" />
+    <HostAssembly Include="ManicTime.Api" />
+  </ItemGroup>
+
+</Project>

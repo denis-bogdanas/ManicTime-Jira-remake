@@ -1,0 +1,26 @@
+<Project>
+
+  <!-- Settings shared by every project of the repository. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <!-- The build checks the code style rules of .editorconfig. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- All build output goes to the folder "artifacts" in the repository root. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+  </PropertyGroup>
+
+  <!--
+    ManicTimeDir is the folder of the ManicTime installation whose host assemblies the
+    projects compile against. Set it on the command line (-p:ManicTimeDir=<folder>) or as
+    an environment variable. Without a value the build looks in the default installation
+    folder.
+  -->
+  <PropertyGroup>
+    <ManicTimeDir Condition="'$(ManicTimeDir)' == ''">$(ProgramFiles)\ManicTime</ManicTimeDir>
+  </PropertyGroup>
+
+</Project>

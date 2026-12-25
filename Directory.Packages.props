@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- The versions of all NuGet packages of the repository are set here. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Packages that every project references. -->
+  <ItemGroup>
+    <!-- Checks the column limit of .editorconfig (rule RCS0056). -->
+    <GlobalPackageReference Include="Roslynator.Formatting.Analyzers" Version="4.16.1" />
+  </ItemGroup>
+
+</Project>

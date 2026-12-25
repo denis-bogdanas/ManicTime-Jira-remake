@@ -1,0 +1,75 @@
+<Project>
+
+  <!--
+    Host assemblies.
+
+    A project names the ManicTime assemblies it compiles against as HostAssembly items:
+
+      <HostAssembly Include="ManicTime.Api" />
+
+    ManicTime keeps each assembly in Lib\<name>\<version>\<name>.dll and can hold several
+    versions of one assembly. The build references the highest version and does not copy
+    the assembly to the output, because ManicTime provides it when it runs the plugin.
+  -->
+  <UsingTask TaskName="FindHostAssemblies"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ManicTimeDir ParameterType="System.String" Required="true" />
+      <Names ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Found ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+        var found = new List<ITaskItem>();
+        foreach (ITaskItem name in Names) {
+          string assemblyDir = Path.Combine(ManicTimeDir, "Lib", name.ItemSpec);
+          Version highest = null;
+          string highestPath = null;
+          if (Directory.Exists(assemblyDir)) {
+            foreach (string versionDir in Directory.GetDirectories(assemblyDir)) {
+              string path = Path.Combine(versionDir, name.ItemSpec + ".dll");
+              Version version;
+              if (!File.Exists(path) || !Version.TryParse(Path.GetFileName(versionDir), out version)) {
+                continue;
+              }
+              if (highest == null || version > highest) {
+                highest = version;
+                highestPath = path;
+              }
+            }
+          }
+          if (highestPath == null) {
+            Log.LogError(
+                "The ManicTime installation in '{0}' has no host assembly '{1}'. " +
+                "Check the build setting ManicTimeDir.",
+                ManicTimeDir, name.ItemSpec);
+          } else {
+            found.Add(new TaskItem(highestPath));
+          }
+        }
+        Found = found.ToArray();
+        Success = !Log.HasLoggedErrors;
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ResolveHostAssemblies"
+          BeforeTargets="ResolveAssemblyReferences"
+          Condition="'@(HostAssembly)' != ''">
+    <Error Condition="!Exists('$(ManicTimeDir)\Lib')"
+           Text="No ManicTime installation found in '$(ManicTimeDir)'. Set the build setting ManicTimeDir to the folder of a ManicTime installation: dotnet build -p:ManicTimeDir=&lt;folder&gt;" />
+    <FindHostAssemblies ManicTimeDir="$(ManicTimeDir)" Names="@(HostAssembly)">
+      <Output TaskParameter="Found" ItemName="_HostAssemblyFile" />
+    </FindHostAssemblies>
+    <ItemGroup>
+      <Reference Include="@(_HostAssemblyFile)" Private="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>
