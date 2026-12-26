@@ -63,10 +63,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       WorkItem item = step.Item;
       var row = new PushRow(
           DateOnly.FromDateTime(item.Start), item.TaskKey, item.Duration, item.Note, PushAction.Skip);
-      if (step.IsSaved) {
-        return row with { SkipReason = Texts.Get("AlreadySaved") };
+      if (step.Worklog is not WorklogDraft worklog) {
+        return row with { SkipReason = item.SkipReason };
       }
-      WorklogDraft worklog = step.Worklog;
       Exception? error = await TryAsync(() => client.AddWorklogAsync(
           worklog.TaskKey, worklog.Started, worklog.Seconds, worklog.Comment, cancellationToken)).ConfigureAwait(false);
       return row with { Action = PushAction.Add, Error = error };
@@ -82,19 +81,42 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       }
     }
 
+    /// <summary>
+    /// Asks Jira for the tasks of the work. A task that Jira returns gives its key to the work, and work on any other
+    /// task cannot be saved.
+    /// </summary>
+    private static async Task<IReadOnlyList<WorkItem>> LookUpTasksAsync(
+        JiraClient client, IReadOnlyList<WorkItem> work, CancellationToken cancellationToken) {
+      if (work.Count == 0) {
+        // Jira refuses a query with an empty list of keys.
+        return work;
+      }
+      string query = PushQuery.FindTasks(work.Select(item => item.TaskKey));
+      IReadOnlyList<JiraIssue> issues = await SearchAsync(client, query, cancellationToken).ConfigureAwait(false);
+      ILookup<string, string> keys = issues.ToLookup(
+          issue => issue.Key, issue => issue.Key, StringComparer.OrdinalIgnoreCase);
+      return [
+        .. work.Select(item => keys[item.TaskKey].FirstOrDefault() is string key
+            ? item with { TaskKey = key }
+            : item with { SkipReason = SkipReason.TaskNotReturned }),
+      ];
+    }
+
     /// <summary>Returns the worklogs of the user that start on a day of the range.</summary>
     private static async Task<IReadOnlyList<UserWorklog>> ReadWorklogsAsync(
         JiraClient client,
         string accountId,
         TimeZoneInfo profileTimeZone,
-        IEnumerable<string> taskKeys,
+        IReadOnlyList<WorkItem> work,
         DateOnly from,
         DateOnly to,
         CancellationToken cancellationToken) {
       IReadOnlyList<JiraIssue> issues = await SearchAsync(client, PushQuery.FindWorklogs(from, to), cancellationToken)
           .ConfigureAwait(false);
       var worklogs = new List<UserWorklog>();
-      IEnumerable<string> keys = issues.Select(issue => issue.Key).Concat(taskKeys);
+      IEnumerable<string> keys = issues.Select(issue => issue.Key)
+          .Except(PushPlan.FindUnsavableTasks(work), StringComparer.OrdinalIgnoreCase)
+          .Concat(work.Where(item => item.SkipReason == null).Select(item => item.TaskKey));
       foreach (string key in keys.Distinct(StringComparer.OrdinalIgnoreCase)) {
         IReadOnlyList<JiraWorklog> all = await client.GetWorklogsAsync(key, cancellationToken).ConfigureAwait(false);
         worklogs.AddRange(
@@ -137,15 +159,10 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       TimeZoneInfo timeZone = user.TimeZone == null
           ? TimeZoneInfo.Local
           : TimeZoneInfo.FindSystemTimeZoneById(user.TimeZone);
-      if (items.Count > 0) {
-        // Jira refuses a query with an empty list of keys.
-        string query = PushQuery.FindTasks(items.Select(item => item.TaskKey), connection.Settings);
-        await SearchAsync(client, query, cancellationToken).ConfigureAwait(false);
-      }
+      items = await LookUpTasksAsync(client, items, cancellationToken).ConfigureAwait(false);
       IReadOnlyList<UserWorklog> worklogs = await ReadWorklogsAsync(
-          client, user.AccountId, timeZone, items.Select(item => item.TaskKey), from, to, cancellationToken)
-          .ConfigureAwait(false);
-      return PushPlan.Create(items.Select(item => (item, WorklogDraft.Create(item, timeZone))), worklogs);
+          client, user.AccountId, timeZone, items, from, to, cancellationToken).ConfigureAwait(false);
+      return PushPlan.Create(items, worklogs, timeZone);
     }
   }
 }

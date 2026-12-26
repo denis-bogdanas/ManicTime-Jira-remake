@@ -36,6 +36,8 @@ namespace DenisB.TagPlugins.Jira {
       ["ShowTasks"] = "Show tasks",
       ["Skip"] = "Skip",
       ["Task"] = "Task",
+      ["TaskNotReturned"] = "Jira did not return the task. Either it does not exist, or you may not see it or log work "
+          + "on it. The worklogs that it has in Jira stay as they are.",
       ["TaskStatuses"] = "Task statuses",
       ["TryConnectingAgain"] = "Try connecting again",
       ["UseThisSite"] = "Use this site",

@@ -9,7 +9,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
   /// <param name="Action">What the push did.</param>
   public record PushRow(DateOnly Day, string TaskKey, TimeSpan Duration, string? Note, PushAction Action) {
     /// <summary>Why the push created nothing. It is null for the other actions.</summary>
-    public string? SkipReason { get; init; }
+    public SkipReason? SkipReason { get; init; }
 
     /// <summary>The error of the action, or null when it succeeded.</summary>
     public Exception? Error { get; init; }

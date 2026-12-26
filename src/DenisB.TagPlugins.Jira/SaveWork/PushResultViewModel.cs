@@ -25,7 +25,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
           browser.Open($"{siteUrl.TrimEnd('/')}/browse/{row.TaskKey}");
         }
       });
-      ShowReasonCommand = CreateCommand(row => dialogs.ShowInformation(WindowHost, row.SkipReason!));
+      ShowReasonCommand = CreateCommand(row => dialogs.ShowInformation(WindowHost, Texts.Get($"{row.SkipReason}")));
       ShowErrorCommand = CreateCommand(row => dialogs.ShowError(WindowHost, row.Error!));
     }
 

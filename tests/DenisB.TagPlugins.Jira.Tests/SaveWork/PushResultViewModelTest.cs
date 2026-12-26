@@ -11,7 +11,8 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     private static readonly PushRow _added =
         new(PushStub.Day, "PAY-1", TimeSpan.FromMinutes(75), "note", PushAction.Add);
 
-    private static readonly PushRow _skipped = _added with { Action = PushAction.Skip, SkipReason = "Because." };
+    private static readonly PushRow _skipped =
+        _added with { Action = PushAction.Skip, SkipReason = SkipReason.AlreadySaved };
 
     private readonly TestBrowser _browser = new();
     private readonly TestSaveWorkDialogs _dialogs = new();
@@ -44,7 +45,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       window.ShowErrorCommand.Execute(window.Rows[0]);
       Assert.Same(error, Assert.Single(_dialogs.Errors));
       window.ShowReasonCommand.Execute(window.Rows[1]);
-      Assert.Equal("Because.", Assert.Single(_dialogs.Texts));
+      Assert.Equal("Already saved.", Assert.Single(_dialogs.Texts));
     }
 
     [Theory]

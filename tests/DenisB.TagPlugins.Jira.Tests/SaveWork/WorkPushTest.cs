@@ -26,7 +26,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       RecordedRequest lookup = Assert.Single(_stub.KeyLookups);
       Assert.Equal(
           "issue in ('pay-1', 'app-2') and project in (projectsWhereUserHasPermission('Work on issues'))"
-              + " and assignee = 'account-1' ORDER BY createdDate DESC",
+              + " ORDER BY createdDate DESC",
           PushStub.GetQuery(lookup));
       Assert.Equal(1000, (int)lookup.Json["maxResults"]!);
       Assert.Equal("""["summary","project"]""", lookup.Json["fields"]!.ToJsonString());
@@ -84,7 +84,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
 
       row = Assert.Single((await _stub.PushAsync()).Rows);
       Assert.Equal(PushAction.Skip, row.Action);
-      Assert.Equal("Already saved.", row.SkipReason);
+      Assert.Equal(SkipReason.AlreadySaved, row.SkipReason);
       Assert.Equal(["POST PAY-1"], _stub.Writes);
     }
 
@@ -342,6 +342,38 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       _stub.Cloud.Http.Remove(fault);
       Assert.Null(Assert.Single((await _stub.PushAsync()).Rows).Error);
       Assert.Empty(_stub.Worklogs);
+    }
+
+    [Fact]
+    [Case("T5.3-7")]
+    public async Task SkipsAnEntryWhoseTaskJiraDoesNotReturn() {
+      _stub.UnknownKeys.Add("PAY-9");
+      _stub.Tag("9:00", "9:30", null, "#PAY-1").Tag("10:00", "10:30", "n", "#PAY-9");
+      PushReport report = await _stub.PushAsync();
+      Assert.Equal([PushAction.Add, PushAction.Skip], report.Rows.Select(row => row.Action));
+      Assert.Equal(("PAY-9", SkipReason.TaskNotReturned), (report.Rows[1].TaskKey, report.Rows[1].SkipReason));
+      Assert.Null(report.Rows[1].Error);
+      Assert.DoesNotContain(_stub.Cloud.Http.Requests, request => request.Path.Contains("PAY-9"));
+      Assert.True(report.HasTaskEntries);
+    }
+
+    [Fact]
+    [Case("T5.5-24")]
+    public async Task KeepsTheWorklogsOfATaskThatJiraDoesNotReturn() {
+      _stub.UnknownKeys.Add("PAY-1");
+      _stub.Worklog("PAY-1", "9:00", 30).Worklog("PAY-1", "12:00", 30).Worklog("PAY-2", "9:00", 30);
+      _stub.Tag("9:00", "9:30", null, "#pay-1");
+      await _stub.PushAsync();
+      Assert.Equal(["DELETE PAY-2/102"], _stub.Writes);
+    }
+
+    [Fact]
+    [Case("T5.3-15")]
+    public async Task UsesTheKeyAsJiraReturnsIt() {
+      _stub.Worklog("PAY-2", "9:00", 30).Tag("9:00", "9:30", null, "#pay-1").Tag("9:00", "9:30", null, "#Pay-2");
+      PushReport report = await _stub.PushAsync();
+      Assert.Equal(["PAY-1", "PAY-2"], report.Rows.Select(row => row.TaskKey));
+      Assert.Equal(["POST PAY-1"], _stub.Writes);
     }
 
     [Theory]
