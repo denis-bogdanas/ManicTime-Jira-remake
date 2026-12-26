@@ -26,14 +26,16 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     private readonly TestHttpSender _httpSender = new();
 
     public CloudStub() {
+      Connections = new JiraConnections(Store);
+      ActivityLog = new ActivityLog(Connections, Log);
+      var httpSender = new LoggedHttpSender(_httpSender, ActivityLog);
       App = new OAuthApp("client", "secret", [HttpStub.FindFreePort(), HttpStub.FindFreePort()]);
-      AccountClient = new AccountClient(App, Http.Endpoints, _httpSender);
+      AccountClient = new AccountClient(App, Http.Endpoints, httpSender);
       SignIn = new JiraSignIn(
           App, Http.Endpoints, Browser, AccountClient, Clock);
-      Connections = new JiraConnections(Store);
       RequestSender = new JiraRequestSender(
-          Http.Endpoints, _httpSender, new TokenRefresher(AccountClient, SignIn, Clock), Clock);
-      ClientFactory = new JiraClientFactory(RequestSender, Connections, Log.CreateLogger<JiraClient>());
+          Http.Endpoints, httpSender, new TokenRefresher(AccountClient, SignIn, Clock), Clock);
+      ClientFactory = new JiraClientFactory(RequestSender, Connections, ActivityLog, Log.CreateLogger<JiraClient>());
 
       Http.On(HttpMethod.Post, "/oauth/token")
           .Reply(200, """{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}""");
@@ -63,6 +65,9 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     /// <summary>The stored connections, as the plugin sees them.</summary>
     public JiraConnections Connections { get; }
+
+    /// <summary>The detailed log.</summary>
+    public ActivityLog ActivityLog { get; }
 
     /// <summary>The OAuth app. Its two callback ports are free.</summary>
     public OAuthApp App { get; }

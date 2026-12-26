@@ -48,6 +48,7 @@ namespace DenisB.TagPlugins.Jira {
       ["TaskStatuses"] = "Task statuses",
       ["TryConnectingAgain"] = "Try connecting again",
       ["UseThisSite"] = "Use this site",
+      ["WriteDetailedLog"] = "Write a detailed log",
     };
 
     /// <summary>Adds the texts to the texts of ManicTime.</summary>

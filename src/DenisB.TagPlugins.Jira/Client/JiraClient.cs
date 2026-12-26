@@ -21,10 +21,15 @@ namespace DenisB.TagPlugins.Jira.Client {
     private readonly ILogger<JiraClient> _logger;
     private readonly JiraRequestSender _sender;
     private readonly ICredentialSource _credentials;
+    private readonly ActivityLog _activityLog;
 
     public JiraClient(
-        JiraRequestSender sender, ICredentialSource credentials, ILogger<JiraClient> logger) {
+        JiraRequestSender sender,
+        ICredentialSource credentials,
+        ActivityLog activityLog,
+        ILogger<JiraClient> logger) {
       _logger = logger;
+      _activityLog = activityLog;
       _sender = sender;
       _credentials = credentials;
     }
@@ -79,6 +84,7 @@ namespace DenisB.TagPlugins.Jira.Client {
         Fields = (string[])["summary", "project"],
         NextPageToken = pageToken,
       };
+      _activityLog.WriteQuery(query);
       return PostAsync<JiraIssuePage>(SearchPath, body, cancellationToken);
     }
 
@@ -116,9 +122,7 @@ namespace DenisB.TagPlugins.Jira.Client {
         Started = JiraTimeConverter.Format(started),
         Comment = comment,
       };
-      _logger.LogInformation(
-          "AddWorklog{Worklog}",
-          JsonText.Write(new { Issue = issueKey, Worklog = body, IsTempoEnabled = false, IsCloud = true }));
+      _activityLog.WriteNewWorklog(issueKey, body);
       return _sender.SendAsync(_credentials, HttpMethod.Post, GetWorklogPath(issueKey), body, cancellationToken);
     }
 

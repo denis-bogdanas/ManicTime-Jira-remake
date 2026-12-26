@@ -23,6 +23,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
     private Exception? _error;
     private bool _isLoaded;
     private bool _isRefreshTokenRefused;
+    private bool _isDetailedLogEnabled;
     private IReadOnlyList<JiraSite> _sites = [];
     private JiraSite? _selectedSite;
     private TaskCompletionSource<JiraSite>? _siteChoice;
@@ -117,6 +118,15 @@ namespace DenisB.TagPlugins.Jira.Settings {
       }
     }
 
+    /// <summary>Whether the plugin writes its requests and its decisions to the log of ManicTime.</summary>
+    public bool IsDetailedLogEnabled {
+      get => _isDetailedLogEnabled;
+      set {
+        _isDetailedLogEnabled = value;
+        OnPropertyChanged(nameof(IsDetailedLogEnabled));
+      }
+    }
+
     /// <inheritdoc />
     public override bool ShowStartingTags => IsLoaded;
 
@@ -125,6 +135,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <inheritdoc />
     public override void Initialize(ITagSourceSettings? settings) {
       Settings = settings ?? new JiraTagSourceSettings();
+      IsDetailedLogEnabled = _settings.IsDetailedLogEnabled;
       _credentials = null;
       Error = null;
       Sites = [];
@@ -168,7 +179,10 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <inheritdoc />
     public override Task OnOk() {
       if (_credentials != null) {
-        Settings = ImportFilter.Apply(_settings).WithCredentials(_credentials.Get()).ToStored();
+        JiraTagSourceSettings settings = ImportFilter.Apply(_settings) with {
+          IsDetailedLogEnabled = IsDetailedLogEnabled,
+        };
+        Settings = settings.WithCredentials(_credentials.Get()).ToStored();
       }
       return Task.CompletedTask;
     }

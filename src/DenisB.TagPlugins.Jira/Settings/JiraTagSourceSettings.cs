@@ -36,6 +36,9 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <summary>Whether the plugin imports all tasks or only those of the user.</summary>
     public IssuesAssignedOption IssuesAssignedOption { get; init; }
 
+    /// <summary>Whether the plugin writes its requests and its decisions to the log of ManicTime.</summary>
+    public bool IsDetailedLogEnabled { get; init; }
+
     /// <summary>The first day of the last push, or null when there was none.</summary>
     public DateTime? LastWorkUpdateFrom { get; init; }
 

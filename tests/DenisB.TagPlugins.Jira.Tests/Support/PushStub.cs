@@ -31,7 +31,12 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     public PushStub() {
       Connection = Cloud.Store.Add("Jira", Settings);
-      Push = new WorkPush(Timeline, Cloud.Connections, Cloud.ClientFactory, Cloud.Log.CreateLogger<WorkPush>());
+      Push = new WorkPush(
+        Timeline,
+        Cloud.Connections,
+        Cloud.ClientFactory,
+        Cloud.ActivityLog,
+        Cloud.Log.CreateLogger<WorkPush>());
       Cloud.Http.On(HttpMethod.Post, SearchPath, IsKeyLookup).Reply(AnswerKeyLookup);
       Cloud.Http.On(HttpMethod.Post, SearchPath, IsWorklogSearch).Reply(AnswerWorklogSearch);
       Cloud.Http.On(HttpMethod.Get, _issuePath + "*").Reply(AnswerWorklogRead);

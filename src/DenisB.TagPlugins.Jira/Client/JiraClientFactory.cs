@@ -7,12 +7,17 @@ namespace DenisB.TagPlugins.Jira.Client {
   public class JiraClientFactory {
     private readonly JiraRequestSender _requestSender;
     private readonly JiraConnections _connections;
+    private readonly ActivityLog _activityLog;
     private readonly ILogger<JiraClient> _logger;
 
     public JiraClientFactory(
-        JiraRequestSender requestSender, JiraConnections connections, ILogger<JiraClient> logger) {
+        JiraRequestSender requestSender,
+        JiraConnections connections,
+        ActivityLog activityLog,
+        ILogger<JiraClient> logger) {
       _requestSender = requestSender;
       _connections = connections;
+      _activityLog = activityLog;
       _logger = logger;
     }
 
@@ -20,6 +25,7 @@ namespace DenisB.TagPlugins.Jira.Client {
     public JiraClient Create(int connectionId) => Create(new StoredCredentials(_connections, connectionId));
 
     /// <summary>Returns a client that uses the credentials of <paramref name="credentials"/>.</summary>
-    public JiraClient Create(ICredentialSource credentials) => new(_requestSender, credentials, _logger);
+    public JiraClient Create(ICredentialSource credentials) =>
+        new(_requestSender, credentials, _activityLog, _logger);
   }
 }

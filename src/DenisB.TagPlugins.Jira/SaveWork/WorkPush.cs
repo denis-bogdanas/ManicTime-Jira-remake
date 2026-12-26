@@ -17,16 +17,19 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     private readonly ITagTimeline _timeline;
     private readonly JiraConnections _connections;
     private readonly JiraClientFactory _clientFactory;
+    private readonly ActivityLog _activityLog;
     private readonly ILogger<WorkPush> _logger;
 
     public WorkPush(
         ITagTimeline timeline,
         JiraConnections connections,
         JiraClientFactory clientFactory,
+        ActivityLog activityLog,
         ILogger<WorkPush> logger) {
       _timeline = timeline;
       _connections = connections;
       _clientFactory = clientFactory;
+      _activityLog = activityLog;
       _logger = logger;
     }
 
@@ -62,6 +65,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
         }
         PushRow row = await runAsync().ConfigureAwait(false);
         rows.Add(row);
+        _activityLog.WriteDecision(row);
         if (row.Error != null) {
           _logger.LogError(
               row.Error,

@@ -68,6 +68,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
             "enableRounding",
             "expiresAt",
             "groupByOption",
+            "isDetailedLogEnabled",
             "isTempoEnabled",
             "issuesAssignedOption",
             "lastWorkUpdateFrom",
@@ -108,6 +109,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
 
       Assert.Equal(IssuesAssignedOption.Assigned, settings.IssuesAssignedOption);
       Assert.False(settings.EnableRounding);
+      Assert.False(settings.IsDetailedLogEnabled);
       Assert.Equal(GroupByOption.DayTagNote, settings.GroupByOption);
       Assert.Null(settings.LastWorkUpdateFrom);
       Assert.Null(settings.LastWorkUpdateTo);

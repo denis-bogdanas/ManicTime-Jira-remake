@@ -118,6 +118,10 @@
         </StackPanel>
       </Grid>
       <settings:ImportFilterView Margin="{StaticResource ControlMarginTop}" DataContext="{Binding ImportFilter}" />
+      <CheckBox Margin="{StaticResource ControlMarginTop}"
+                AutomationProperties.AutomationId="DetailedLogOption"
+                Content="{views:LocalValue DenisB.TagSource.Jira.WriteDetailedLog}"
+                IsChecked="{Binding IsDetailedLogEnabled}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

@@ -82,6 +82,23 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
     }
 
     [Fact]
+    [Case("T8-4")]
+    public async Task TurnsTheDetailedLogOnAndOff() {
+      _viewModel.Initialize(new JiraTagSourceSettings().WithCredentials(CloudStub.Credentials));
+      await _viewModel.Connecting;
+      Assert.False(_viewModel.IsDetailedLogEnabled);
+      _viewModel.IsDetailedLogEnabled = true;
+      JiraTagSourceSettings settings = await ConfirmAsync();
+      Assert.True(settings.IsDetailedLogEnabled);
+
+      _viewModel.Initialize(settings);
+      await _viewModel.Connecting;
+      Assert.True(_viewModel.IsDetailedLogEnabled);
+      _viewModel.IsDetailedLogEnabled = false;
+      Assert.False((await ConfirmAsync()).IsDetailedLogEnabled);
+    }
+
+    [Fact]
     [Case("T2.1-7")]
     public async Task LetsTheUserChooseBetweenSites() {
       _cloud.Http.On(HttpMethod.Get, "/oauth/token/accessible-resources").Reply(200, """

@@ -13,7 +13,11 @@ namespace DenisB.TagPlugins.Jira {
     public void ConfigureServices(IServiceCollection services) {
       services.AddSingleton<IConnectionStore, HostConnectionStore>();
       services.AddSingleton<JiraConnections>();
-      services.AddSingleton<IHttpSender, HostHttpSender>();
+      services.AddSingleton<IInformationLog, HostInformationLog>();
+      services.AddSingleton<ActivityLog>();
+      services.AddSingleton<HostHttpSender>();
+      services.AddSingleton<IHttpSender>(provider => new LoggedHttpSender(
+          provider.GetRequiredService<HostHttpSender>(), provider.GetRequiredService<ActivityLog>()));
       services.AddSingleton(JiraEndpoints.Atlassian);
       services.AddSingleton(OAuthApp.TasksFromJira);
       services.AddSingleton<IBrowser, DefaultBrowser>();
