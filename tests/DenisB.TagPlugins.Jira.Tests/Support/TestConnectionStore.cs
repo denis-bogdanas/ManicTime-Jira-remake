@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
@@ -14,6 +15,9 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     private readonly Lock _lock = new();
     private readonly List<Record> _records = [];
     private int _lastId;
+
+    /// <summary>Reports each save on the thread that saves, as ManicTime does.</summary>
+    public event Action<JiraConnection>? Saved;
 
     /// <summary>The number of calls of <see cref="Save"/>.</summary>
     public int SaveCount { get; private set; }
@@ -54,6 +58,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
         _records[_records.FindIndex(record => record.Id == connection.Id)] = Record.From(connection);
         SaveCount++;
       }
+      Saved?.Invoke(connection);
     }
 
     /// <summary>A connection in its stored form.</summary>

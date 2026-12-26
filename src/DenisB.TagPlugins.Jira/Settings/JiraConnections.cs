@@ -16,6 +16,9 @@ namespace DenisB.TagPlugins.Jira.Settings {
       _store = store;
     }
 
+    /// <summary>Whether the current thread is saving a change of the plugin.</summary>
+    public bool IsUpdating => _lock.IsHeldByCurrentThread;
+
     /// <summary>Returns all connections.</summary>
     public IReadOnlyList<JiraConnection> GetAll() => _store.GetConnections();
 
