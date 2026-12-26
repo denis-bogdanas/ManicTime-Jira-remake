@@ -28,13 +28,20 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <summary>The caption of the row.</summary>
     public string Caption { get; }
 
-    /// <summary>Whether the user chooses items from the list.</summary>
+    /// <summary>
+    /// Whether the user chooses items from the list. A list without a tick starts with all items ticked, so that the user
+    /// unticks what is not wanted.
+    /// </summary>
     public bool IsCustom {
       get => _isCustom;
       set {
         if (_isCustom != value) {
           _isCustom = value;
-          OnSelectionChanged();
+          if (value && IsNoneSelected) {
+            Select(_items, isSelected: true);
+          } else {
+            OnSelectionChanged();
+          }
         }
       }
     }
@@ -83,7 +90,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <summary>Whether the user chooses items from the list and has ticked none.</summary>
     public bool IsNothingChosen => IsCustom && IsNoneSelected;
 
-    /// <summary>Shows a list, with the items ticked whose ids are stored.</summary>
+    /// <summary>Shows a list, with the items ticked whose ids are stored. No stored id stands for "All".</summary>
     public void Load(IEnumerable<SelectionItem> items, IEnumerable<string>? storedIds) {
       var stored = (storedIds ?? []).ToHashSet();
       _items = [.. items];
@@ -92,15 +99,15 @@ namespace DenisB.TagPlugins.Jira.Settings {
         item.SelectionChanged += OnSelectionChanged;
       }
       _filter = "";
-      _isCustom = !IsNoneSelected && _items.Any(item => !item.IsSelected);
+      _isCustom = stored.Count > 0;
       OnPropertyChanged(nameof(Filter));
       OnPropertyChanged(nameof(HasFilter));
       OnPropertyChanged(nameof(VisibleItems));
       OnSelectionChanged();
     }
 
-    /// <summary>Returns the items that the row stands for.</summary>
-    public IEnumerable<SelectionItem> GetChosen() => _items.Where(item => IsCustom ? item.IsSelected : item.IsEnabled);
+    /// <summary>Returns the ticked items, or no item for "All".</summary>
+    public IEnumerable<SelectionItem> GetChosen() => _items.Where(item => IsCustom && item.IsSelected);
 
     private void Select(IEnumerable<SelectionItem> items, bool isSelected) {
       _isChanging = true;

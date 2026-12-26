@@ -27,10 +27,10 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <summary>Whether a push goes to Tempo.</summary>
     public bool IsTempoEnabled { get; init; }
 
-    /// <summary>The projects whose tasks the plugin imports.</summary>
+    /// <summary>The projects whose tasks the plugin imports. An empty list stands for all projects.</summary>
     public IReadOnlyList<ProjectItem>? ProjectModelItems { get; init; }
 
-    /// <summary>The statuses of the tasks that the plugin imports.</summary>
+    /// <summary>The statuses of the tasks that the plugin imports. An empty list stands for all.</summary>
     public IReadOnlyList<IssueStatusItem>? IssueStatusesModelItems { get; init; }
 
     /// <summary>Whether the plugin imports all tasks or only those of the user.</summary>

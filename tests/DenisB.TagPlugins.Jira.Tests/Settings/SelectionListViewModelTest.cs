@@ -12,11 +12,11 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
     public void FiltersALongList() {
       Load(["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"]);
       Assert.True(_list.HasFilter);
+      _list.IsCustom = true;
+      _list.AreAllSelected = false;
       _list.Filter = "ETA";
       Assert.Equal(["Beta", "Zeta"], _list.VisibleItems.Select(item => item.Caption));
 
-      _list.IsCustom = true;
-      _list.AreAllSelected = false;
       _changes = 0;
       _list.AreAllSelected = true;
       Assert.Equal(1, _changes);

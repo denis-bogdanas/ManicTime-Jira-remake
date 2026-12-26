@@ -263,17 +263,82 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       _viewModel.Initialize(_stored);
       await _viewModel.Connecting;
       _filter.Projects.IsCustom = true;
-      _filter.Projects.VisibleItems[0].IsSelected = true;
       _filter.Projects.VisibleItems[2].IsSelected = false;
       _filter.IsAssignedToMe = false;
       await _filter.Counting;
 
       JiraTagSourceSettings settings = await ConfirmAsync();
       Assert.Equal([new ProjectItem("APP", "App")], settings.ProjectModelItems);
-      Assert.Equal(
-          [new IssueStatusItem("10001", "Done"), new IssueStatusItem("3", "In Progress")],
-          settings.IssueStatusesModelItems);
+      Assert.Empty(settings.IssueStatusesModelItems!);
       Assert.Equal(IssuesAssignedOption.All, settings.IssuesAssignedOption);
+    }
+
+    [Fact]
+    [Case("T3.1-7")]
+    public async Task StoresAllAsAnEmptyList() {
+      _viewModel.Initialize(_stored with {
+        ProjectModelItems = [new ProjectItem("PAY", "Payments")],
+        IssueStatusesModelItems = [new IssueStatusItem("3", "In Progress")],
+      });
+      await _viewModel.Connecting;
+      _filter.Projects.IsAll = true;
+      _filter.Statuses.IsAll = true;
+      JiraTagSourceSettings settings = await ConfirmAsync();
+      Assert.Empty(settings.ProjectModelItems!);
+      Assert.Empty(settings.IssueStatusesModelItems!);
+
+      _viewModel.Initialize(settings);
+      await _viewModel.Connecting;
+      Assert.True(_filter.Projects.IsAll);
+      Assert.True(_filter.Statuses.IsAll);
+    }
+
+    [Fact]
+    [Case("T3.1-8")]
+    public async Task StoresCustomAsAListEvenWithEveryItemTicked() {
+      _viewModel.Initialize(_stored);
+      await _viewModel.Connecting;
+      _filter.Projects.IsCustom = true;
+      JiraTagSourceSettings settings = await ConfirmAsync();
+      Assert.Equal([new ProjectItem("APP", "App"), new ProjectItem("PAY", "Payments")], settings.ProjectModelItems);
+
+      _viewModel.Initialize(settings);
+      await _viewModel.Connecting;
+      Assert.True(_filter.Projects.IsCustom);
+      Assert.True(_filter.Projects.AreAllSelected);
+
+      _cloud.Http.On(HttpMethod.Get, CloudStub.Site + "/rest/api/2/project")
+          .Reply(200, """[{"key":"PAY","name":"Payments"},{"key":"APP","name":"App"},{"key":"NEW","name":"New"}]""");
+      _viewModel.Initialize(settings);
+      await _viewModel.Connecting;
+      Assert.True(_filter.Projects.IsCustom);
+      Assert.Equal([true, false, true], _filter.Projects.VisibleItems.Select(item => item.IsSelected));
+    }
+
+    [Fact]
+    [Case("T3.1-9")]
+    public async Task CountsAllTasksWithAQueryThatJiraAccepts() {
+      _viewModel.Initialize(_stored with { IssuesAssignedOption = IssuesAssignedOption.All });
+      await _viewModel.Connecting;
+      await _filter.Counting;
+      Assert.Equal(["project is not EMPTY ORDER BY createdDate DESC"], _countQueries);
+    }
+
+    [Fact]
+    [Case("T3.1-11")]
+    public async Task TicksEveryItemOnTheSwitchFromAllToCustom() {
+      _viewModel.Initialize(_stored);
+      await _viewModel.Connecting;
+      SelectionListViewModel projects = _filter.Projects;
+      projects.IsCustom = true;
+      Assert.Equal([true, false, true], projects.VisibleItems.Select(item => item.IsSelected));
+      Assert.Equal("(2/2 selected)", projects.SelectionText);
+
+      projects.VisibleItems[0].IsSelected = false;
+      projects.IsAll = true;
+      projects.IsCustom = true;
+      Assert.Equal([false, false, true], projects.VisibleItems.Select(item => item.IsSelected));
+      Assert.Equal([new ProjectItem("PAY", "Payments")], (await ConfirmAsync()).ProjectModelItems);
     }
 
     [Fact]
