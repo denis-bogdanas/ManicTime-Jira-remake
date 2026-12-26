@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -387,6 +388,29 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       PushReport report = await _stub.PushAsync();
       Assert.Equal(["PAY-1", "PAY-2"], report.Rows.Select(row => row.TaskKey));
       Assert.Equal(["POST PAY-1"], _stub.Writes);
+    }
+
+    [Fact]
+    [Case("T5.5-23")]
+    public async Task FollowsThePagesOfAWorklogRead() {
+      _stub.Tag("9:00", "9:30", null, "#PAY-1");
+      const string page = """
+          {"total":2,"worklogs":[{"id":"ID","author":{"accountId":"USER"},
+          "started":"2026-01-08T12:00:00.000+0000","timeSpentSeconds":600}]}
+          """;
+      _stub.Cloud.Http.On(HttpMethod.Get, PushStub.GetWorklogPath("PAY-1"))
+          .Reply(200, page.Replace("ID", "7").Replace("USER", "account-2"))
+          .Reply(200, page.Replace("ID", "8").Replace("USER", "account-1"));
+      await _stub.PushAsync();
+      Assert.Equal(["DELETE PAY-1/8", "POST PAY-1"], _stub.Writes);
+      IReadOnlyList<RecordedRequest> reads =
+          _stub.Cloud.Http.RequestsTo(HttpMethod.Get, PushStub.GetWorklogPath("PAY-1"));
+      Assert.Equal([null, "1"], reads.Select(read => read.Query.GetValueOrDefault("startAt")));
+      long start = new DateTimeOffset(PushStub.ToTime("0:00"), TimeSpan.Zero).ToUnixTimeMilliseconds();
+      Assert.All(reads, read => {
+        Assert.Equal($"{start - 1}", read.Query["startedAfter"]);
+        Assert.Equal($"{start + 86400000}", read.Query["startedBefore"]);
+      });
     }
 
     [Fact]

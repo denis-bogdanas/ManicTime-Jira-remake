@@ -82,13 +82,28 @@ namespace DenisB.TagPlugins.Jira.Client {
       return PostAsync<JiraIssuePage>(SearchPath, body, cancellationToken);
     }
 
-    /// <summary>Returns the worklogs of an issue. An issue that does not exist has none.</summary>
+    /// <summary>
+    /// Returns the worklogs of an issue that start in a period. An issue that does not exist has none.
+    /// </summary>
+    /// <param name="issueKey">The key of the issue.</param>
+    /// <param name="start">The first moment of the period.</param>
+    /// <param name="end">The first moment after the period.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
     public async Task<IReadOnlyList<JiraWorklog>> GetWorklogsAsync(
-        string issueKey, CancellationToken cancellationToken) {
+        string issueKey, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) {
+      // Jira leaves out a worklog that starts exactly at one of the two limits.
+      string path = GetWorklogPath(issueKey)
+          + $"?startedAfter={start.ToUnixTimeMilliseconds() - 1}&startedBefore={end.ToUnixTimeMilliseconds()}";
+      var worklogs = new List<JiraWorklog>();
       try {
-        JiraWorklogPage page = await GetAsync<JiraWorklogPage>(GetWorklogPath(issueKey), cancellationToken)
-            .ConfigureAwait(false);
-        return page.Worklogs;
+        while (true) {
+          string pagePath = worklogs.Count == 0 ? path : $"{path}&startAt={worklogs.Count}";
+          JiraWorklogPage page = await GetAsync<JiraWorklogPage>(pagePath, cancellationToken).ConfigureAwait(false);
+          worklogs.AddRange(page.Worklogs);
+          if (page.Worklogs.Count == 0 || worklogs.Count >= page.Total) {
+            return worklogs;
+          }
+        }
       } catch (JiraApiException error) when (error.StatusCode == HttpStatusCode.NotFound) {
         return [];
       }

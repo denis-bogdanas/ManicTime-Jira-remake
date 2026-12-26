@@ -151,14 +151,22 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     }
 
     private StubAnswer AnswerWorklogRead(RecordedRequest request) {
-      var worklogs = _worklogs.Where(worklog => IsKey(worklog, request)).Select(worklog => new {
+      long after = long.Parse(request.Query["startedAfter"]);
+      long before = long.Parse(request.Query["startedBefore"]);
+      SiteWorklog[] found = [
+        .. from worklog in _worklogs
+           let time = worklog.Started.ToUnixTimeMilliseconds()
+           where IsKey(worklog, request) && time > after && time < before
+           select worklog,
+      ];
+      var worklogs = found.Select(worklog => new {
         id = worklog.Id.ToString(),
         author = new { accountId = worklog.User },
         started = JiraTimeConverter.Format(worklog.Started),
         timeSpentSeconds = worklog.Seconds,
         comment = worklog.Comment,
       });
-      return new StubAnswer(200, JsonSerializer.Serialize(new { worklogs }));
+      return new StubAnswer(200, JsonSerializer.Serialize(new { worklogs, total = found.Length }));
     }
 
     private StubAnswer AddWorklog(RecordedRequest request) {
