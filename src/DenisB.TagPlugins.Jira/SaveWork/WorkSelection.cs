@@ -19,6 +19,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
            let keys = TaskTag.FindKeys(entry.Tags)
            where keys.Count > 0
            from part in SplitByDay(entry)
+           where part.Start < part.End
            where DateOnly.FromDateTime(part.Start) >= @from && DateOnly.FromDateTime(part.Start) <= to
            select new WorkItem(part.Start, part.End - part.Start, keys, entry.Note, entry.Tags) {
              SkipReason = keys.Count > 1 ? SkipReason.SeveralTasks : null,

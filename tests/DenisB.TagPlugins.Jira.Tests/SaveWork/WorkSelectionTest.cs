@@ -26,6 +26,18 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     }
 
     [Theory]
+    [Case("T5.3-16")]
+    [InlineData("23:00", "24:00", 3600)]
+    [InlineData("0:00", "24:00", 86400)]
+    [InlineData("9:00", "9:00:01", 1)]
+    [InlineData("9:00", "9:00")]
+    [InlineData("24:00", "24:00")]
+    public void LeavesOutAPartWithoutDuration(string start, string end, params int[] seconds) {
+      IReadOnlyList<WorkItem> items = Select([CreateEntry(start, end, "#PAY-1")], days: 2);
+      Assert.Equal(seconds, items.Select(item => (int)item.Duration.TotalSeconds));
+    }
+
+    [Theory]
     [Case("T5.3-2")]
     [InlineData("", "")]
     [InlineData("PAY-1", "#PAY-1 text")]
