@@ -75,13 +75,14 @@ namespace DenisB.TagPlugins.Jira.Settings {
 
     /// <summary>Returns the credentials of a connection to Jira Cloud.</summary>
     public JiraCredentials GetCredentials() {
-      return new JiraCredentials(CloudId ?? "", Username ?? "", AccessToken ?? "", RefreshToken, ExpiresAt);
+      return new JiraCredentials(CloudId ?? "", Url, Username ?? "", AccessToken ?? "", RefreshToken, ExpiresAt);
     }
 
     /// <summary>Returns the settings with other credentials.</summary>
     public JiraTagSourceSettings WithCredentials(JiraCredentials credentials) {
       return this with {
         CloudId = credentials.CloudId,
+        Url = credentials.SiteUrl,
         Username = credentials.AccountId,
         AccessToken = credentials.AccessToken,
         RefreshToken = credentials.RefreshToken,
@@ -89,9 +90,9 @@ namespace DenisB.TagPlugins.Jira.Settings {
       };
     }
 
-    /// <summary>Returns the settings as the plugin stores them: a Cloud connection keeps no URL and no password.</summary>
+    /// <summary>Returns the settings as the plugin stores them: a Cloud connection keeps no password.</summary>
     public JiraTagSourceSettings ToStored() {
-      return IsCloud ? this with { Url = null, Password = null } : this;
+      return IsCloud ? this with { Password = null } : this;
     }
 
     /// <summary>Returns a text without the settings, because they hold tokens.</summary>

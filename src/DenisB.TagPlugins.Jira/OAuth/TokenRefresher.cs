@@ -41,7 +41,12 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       string accountId = await _accountClient.GetAccountIdAsync(tokens.AccessToken, sites[0].Id, cancellationToken)
           .ConfigureAwait(false);
       return new JiraCredentials(
-          sites[0].Id, accountId, tokens.AccessToken, tokens.RefreshToken ?? old.RefreshToken, expiresAt);
+          sites[0].Id,
+          sites[0].Url,
+          accountId,
+          tokens.AccessToken,
+          tokens.RefreshToken ?? old.RefreshToken,
+          expiresAt);
     }
 
     private async Task<JiraCredentials> SignInAsync(JiraCredentials old, CancellationToken cancellationToken) {

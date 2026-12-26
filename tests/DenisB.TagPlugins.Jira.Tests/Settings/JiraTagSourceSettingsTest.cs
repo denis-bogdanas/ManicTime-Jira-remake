@@ -114,7 +114,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
     }
 
     [Fact]
-    public void ACloudConnectionIsStoredWithoutUrlAndPassword() {
+    public void ACloudConnectionIsStoredWithoutPassword() {
       var store = new TestConnectionStore();
       var connections = new JiraConnections(store);
       int cloudId = store.Add("Cloud", new JiraTagSourceSettings { CloudId = "cloud" }).Id;
@@ -124,7 +124,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       connections.Update(serverId, settings => settings with { Url = "u", Password = "p", Username = "name" });
 
       JiraTagSourceSettings cloud = connections.Get(cloudId).Settings;
-      Assert.Equal((null, null, "account"), (cloud.Url, cloud.Password, cloud.Username));
+      Assert.Equal(("u", null, "account"), (cloud.Url, cloud.Password, cloud.Username));
       JiraTagSourceSettings server = connections.Get(serverId).Settings;
       Assert.Equal(("u", "p", "name"), (server.Url, server.Password, server.Username));
     }

@@ -56,7 +56,12 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       JiraTagSourceSettings settings = await ConfirmAsync();
       Assert.Equal(
           new JiraCredentials(
-              "cloud-1", "account-1", "new-access", "new-refresh", CloudStub.Start.UtcDateTime.AddHours(1)),
+              "cloud-1",
+              "https://one.example.com",
+              "account-1",
+              "new-access",
+              "new-refresh",
+              CloudStub.Start.UtcDateTime.AddHours(1)),
           settings.GetCredentials());
       Assert.Equal(IssuesAssignedOption.Assigned, settings.IssuesAssignedOption);
     }
@@ -99,7 +104,8 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
 
       Assert.False(_viewModel.IsChoosingSite);
       Assert.True(_viewModel.ConnectCommand.CanExecute);
-      Assert.Equal("cloud-1", (await ConfirmAsync()).CloudId);
+      JiraTagSourceSettings settings = await ConfirmAsync();
+      Assert.Equal(("cloud-1", "https://one.example.com"), (settings.CloudId, settings.Url));
     }
 
     [Fact]

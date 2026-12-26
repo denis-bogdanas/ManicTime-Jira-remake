@@ -51,7 +51,12 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
 
       Assert.Equal(
           new JiraCredentials(
-              "cloud-1", "account-1", "new-access", "new-refresh", CloudStub.Start.UtcDateTime.AddHours(1)),
+              "cloud-1",
+              "https://one.example.com",
+              "account-1",
+              "new-access",
+              "new-refresh",
+              CloudStub.Start.UtcDateTime.AddHours(1)),
           credentials);
       Assert.Equal(
           ["POST /oauth/token", "GET /oauth/token/accessible-resources", "GET /ex/jira/cloud-1/rest/api/2/myself"],

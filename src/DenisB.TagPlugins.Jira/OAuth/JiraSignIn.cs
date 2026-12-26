@@ -59,7 +59,7 @@ namespace DenisB.TagPlugins.Jira.OAuth {
           .GetAccountIdAsync(grant.AccessToken, site.Id, cancellationToken)
           .ConfigureAwait(false);
       return new JiraCredentials(
-          site.Id, accountId, grant.AccessToken, grant.RefreshToken, grant.ExpiresAt);
+          site.Id, site.Url, accountId, grant.AccessToken, grant.RefreshToken, grant.ExpiresAt);
     }
 
     private string CreateAuthorizeUrl(string redirectUri, SignInSecrets secrets) {

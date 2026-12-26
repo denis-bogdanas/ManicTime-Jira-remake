@@ -71,6 +71,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
       Assert.Equal(
           new JiraCredentials(
               "cloud-1",
+              "https://one.example.com",
               "account-1",
               "new-access",
               "new-refresh",

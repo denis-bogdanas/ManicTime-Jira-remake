@@ -20,7 +20,8 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     /// <summary>The credentials that the plugin holds at the start of a test. They expire in 30 minutes.</summary>
     public static readonly JiraCredentials Credentials =
-        new("cloud-1", "account-1", "stored-access", "stored-refresh", Start.UtcDateTime.AddMinutes(30));
+        new("cloud-1",
+        "https://one.example.com", "account-1", "stored-access", "stored-refresh", Start.UtcDateTime.AddMinutes(30));
 
     private readonly TestHttpSender _httpSender = new();
 
