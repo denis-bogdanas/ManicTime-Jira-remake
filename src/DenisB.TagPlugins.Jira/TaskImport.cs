@@ -30,6 +30,11 @@ namespace DenisB.TagPlugins.Jira {
       return !string.IsNullOrEmpty(settings.CloudId) && !string.IsNullOrEmpty(settings.Username);
     }
 
+    /// <summary>Tells whether an import with either settings asks for the same tasks.</summary>
+    public static bool IsSameChoice(JiraTagSourceSettings a, JiraTagSourceSettings b) {
+      return CanLoad(a) == CanLoad(b) && a.CloudId == b.CloudId && IssueQuery.Create(a) == IssueQuery.Create(b);
+    }
+
     /// <summary>Returns one item with the tags of each task that the settings of a connection choose.</summary>
     public async Task<IReadOnlyList<TagSourceItem>> LoadAsync(
         int connectionId, JiraTagSourceSettings settings, CancellationToken cancellationToken) {

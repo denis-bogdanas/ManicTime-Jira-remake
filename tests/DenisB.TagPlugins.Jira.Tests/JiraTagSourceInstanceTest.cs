@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.Settings;
 using DenisB.TagPlugins.Jira.Tests.Support;
@@ -126,6 +127,49 @@ namespace DenisB.TagPlugins.Jira.Tests {
       Assert.Throws<JiraApiException>(() => Import(_settings));
       Assert.Empty(_cache.Updates);
       Assert.Contains("StatusCode: 500, Content: broken", Assert.Single(_cloud.Log.GetLines(LogLevel.Error)));
+    }
+
+    [Fact]
+    [Case("T4-11")]
+    public async Task ImportsOnceMoreWhenTheSettingsChangeMeanwhile() {
+      var hold = new StubHold();
+      _cloud.Http.On(HttpMethod.Post, _searchPath)
+          .ReplyHeld(hold, 200, CreatePage(null, ("PAY-1", "One", "Payments")))
+          .Reply(200, CreatePage(null, ("APP-1", "Two", "App")));
+      var import = Task.Run(() => Import(_settings), TestContext.Current.CancellationToken);
+      await hold.Arrived;
+      _instance!.UpdateSettings(_settings with { ProjectModelItems = [new ProjectItem("APP", "App")] });
+      _instance.RefreshAndStartTimer();
+      Assert.Single(_searches);
+      hold.Release();
+      await import;
+
+      Assert.Equal(2, _searches.Count);
+      Assert.StartsWith("project in ('APP')", (string?)_searches[1].Json["jql"]);
+      Assert.Equal(["#PAY-1 One", "#APP-1 Two"], _cache.Updates.Select(update => update[0].Tags[1]));
+    }
+
+    [Theory]
+    [Case("T4-12")]
+    [InlineData(200)]
+    [InlineData(500)]
+    public async Task EndsASecondImportAtOnce(int status) {
+      var hold = new StubHold();
+      _cloud.Http.On(HttpMethod.Post, _searchPath)
+          .ReplyHeld(hold, status, CreatePage(null, ("PAY-1", "One", "Payments")))
+          .Reply(200, CreatePage(null));
+      var import = Task.Run(() => Import(_settings), TestContext.Current.CancellationToken);
+      await hold.Arrived;
+      // A refresh of the token saves the settings, but the tasks to import are the same.
+      _instance!.UpdateSettings(_settings with { AccessToken = "new-access" });
+      _instance.RefreshAndStartTimer();
+      hold.Release();
+      await (status == 200 ? import : Assert.ThrowsAsync<JiraApiException>(() => import));
+
+      Assert.Single(_searches);
+      Assert.Equal(status == 200 ? 1 : 0, _cache.Updates.Count);
+      _instance.RefreshAndStartTimer();
+      Assert.Equal(2, _searches.Count);
     }
 
     private static string CreatePage(
