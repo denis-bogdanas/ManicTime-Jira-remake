@@ -57,24 +57,27 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
 
     [Fact]
     [Case("T5.3-5")]
+    [Case("T5.3-9")]
     public void OrdersByDayAndThenByProject() {
       WorkItem[] items = [
         .. Select(
             [
               CreateEntry("8:00", "8:30", "Other", "#OTH-1"),
-              CreateEntry("9:00", "9:30", "App", "#APP-1"),
+              CreateEntry("8:30", "9:00", "#PAY-8", "#PAY-9"),
+              CreateEntry("9:00", "9:30", "App", "#app-1"),
               CreateEntry("10:00", "10:30", "payments", "#PAY-1"),
-              CreateEntry("11:00", "11:30", "Payments", "#PAY-2"),
+              CreateEntry("11:00", "11:30", "App", "#PAY-2"),
+              CreateEntry("12:00", "12:30", "#ALL-1"),
               CreateEntry("33:00", "33:30", "Payments", "#PAY-3"),
             ],
             days: 2),
       ];
-      ProjectItem[] projects = [new ProjectItem("PAY", "Payments"), new ProjectItem("APP", "App")];
+      ProjectItem[] projects = [new ProjectItem("Pay", "Payments"), new ProjectItem("APP", "App")];
       Assert.Equal(
-          ["PAY-2", "APP-1", "OTH-1", "PAY-1", "PAY-3"],
+          ["PAY-1", "PAY-2", "app-1", "OTH-1", "PAY-8, PAY-9", "ALL-1", "PAY-3"],
           WorkSelection.Order(items, projects).Select(item => item.TaskKey));
       Assert.Equal(
-          ["OTH-1", "APP-1", "PAY-1", "PAY-2", "PAY-3"],
+          ["ALL-1", "app-1", "OTH-1", "PAY-1", "PAY-2", "PAY-8, PAY-9", "PAY-3"],
           WorkSelection.Order(items, []).Select(item => item.TaskKey));
     }
 
