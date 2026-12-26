@@ -1,9 +1,11 @@
 using System;
+using System.Net.Http;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.SaveWork;
 using DenisB.TagPlugins.Jira.Settings;
 using DenisB.TagPlugins.Jira.Tests.Support;
 using Finkit.ManicTime.Common;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
@@ -14,6 +16,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     private readonly CloudStub _cloud;
     private readonly PushStub _push;
     private readonly TestDayView _dayView = new() { Day = DateOnly.FromDateTime(_day) };
+    private readonly TestSaveWorkDialogs _dialogs = new();
     private readonly JiraConnection _connection;
 
     public SaveWorkViewModelTest() {
@@ -82,10 +85,40 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal(Format(_day), dialog.LastSave);
     }
 
+    [Theory]
+    [Case("T5.5-26")]
+    [Case("T5.5-34")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShowsAndLogsTheErrorOfAFailedRead(bool hasJiraTag) {
+      SaveWorkViewModel dialog = CreateDialog();
+      await dialog.SaveAsync();
+      Assert.True(dialog.ShowNothingToSave);
+      if (hasJiraTag) {
+        _push.Tag("33:00", "33:30", null, "#PAY-1");
+      }
+      _cloud.Http.On(HttpMethod.Post, PushStub.SearchPath, PushStub.IsWorklogSearch).Reply(500, "broken");
+      dialog.To = _day.AddDays(1);
+      await dialog.SaveAsync();
+      Assert.Contains("broken", Assert.Single(_dialogs.Errors).Message);
+      Assert.Contains(
+          "POST /rest/api/3/search/jql: StatusCode: 500", Assert.Single(_cloud.Log.GetLines(LogLevel.Error)));
+      Assert.False(dialog.ShowNothingToSave);
+      Assert.Equal(Format(_day), dialog.LastSave);
+      Assert.True(dialog.SaveCommand.CanExecute);
+      Assert.False(dialog.IsBusy);
+    }
+
     private static string Format(DateTime day) => day.ToDateTimeString(DateTimeFormat.LongDate);
 
     private SaveWorkViewModel CreateDialog() {
-      return new SaveWorkViewModel(_cloud.Connections, _push.Push, _dayView, _cloud.Clock);
+      return new SaveWorkViewModel(
+          _cloud.Connections,
+          _push.Push,
+          _dayView,
+          _dialogs,
+          _cloud.Clock,
+          _cloud.Log.CreateLogger<SaveWorkViewModel>());
     }
   }
 }

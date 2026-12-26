@@ -10,6 +10,7 @@ namespace DenisB.TagPlugins.Jira {
     private const string _keyPrefix = JiraPlugin.Id + ".";
 
     private static readonly Dictionary<string, string> _english = new() {
+      ["AlreadySaved"] = "Already saved.",
       ["AssignedToMe"] = "Assigned to me",
       ["BrowseProjectsPermissionRequired"] = "You need the permission \"Browse Projects\" to use this project.",
       ["CapWarning"] = "The import loads only the first {0:N0} tasks.",

@@ -77,8 +77,9 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     }
 
     private async Task<string> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
-      using HttpResponseMessage response = await _sender.SendAsync(request, cancellationToken).ConfigureAwait(false);
-      return await Answer.ReadAsync(response, cancellationToken).ConfigureAwait(false);
+      Answer answer = await Answer.GetAsync(_sender, request, request.RequestUri!.AbsolutePath, cancellationToken)
+          .ConfigureAwait(false);
+      return answer.GetContent();
     }
   }
 }

@@ -21,7 +21,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     /// <summary>The method of the requests.</summary>
     public HttpMethod Method { get; }
 
-    /// <summary>The path of the requests, without a query string.</summary>
+    /// <summary>The path of the requests, without a query string. A path with <c>*</c> at the end stands for all that start so.</summary>
     public string Path { get; }
 
     /// <summary>A further condition, or null.</summary>
@@ -52,7 +52,10 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     /// <summary>Tells whether this route answers <paramref name="request"/>.</summary>
     public bool Matches(RecordedRequest request) {
-      return request.Method == Method.Method && request.Path == Path && (Condition == null || Condition(request));
+      bool isSamePath = Path.EndsWith('*')
+          ? request.Path.StartsWith(Path[..^1], StringComparison.Ordinal)
+          : request.Path == Path;
+      return request.Method == Method.Method && isSamePath && (Condition == null || Condition(request));
     }
 
     /// <summary>Returns the next answer. The caller holds the lock of the stub.</summary>

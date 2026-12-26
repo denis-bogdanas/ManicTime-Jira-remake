@@ -29,7 +29,7 @@ namespace DenisB.TagPlugins.Jira.Client {
 
     /// <summary>
     /// Sends a request and returns the content of the answer. Throws a <see cref="JiraApiException"/> when the answer
-    /// reports an error.
+    /// reports an error, and a <see cref="NoAnswerException"/> when there is none.
     /// </summary>
     /// <param name="source">The credentials of the connection.</param>
     /// <param name="method">The method.</param>
@@ -46,21 +46,15 @@ namespace DenisB.TagPlugins.Jira.Client {
       if (credentials.ExpiresAt < _timeProvider.GetUtcNow().UtcDateTime + _refreshAhead) {
         credentials = await _tokenRefresher.RefreshAsync(source, cancellationToken).ConfigureAwait(false);
       }
-      HttpResponseMessage response = await SendOnceAsync(credentials, method, path, body, cancellationToken)
-          .ConfigureAwait(false);
-      try {
-        if (response.StatusCode == HttpStatusCode.Unauthorized) {
-          credentials = await _tokenRefresher.RefreshAsync(source, cancellationToken).ConfigureAwait(false);
-          response.Dispose();
-          response = await SendOnceAsync(credentials, method, path, body, cancellationToken).ConfigureAwait(false);
-        }
-        return await Answer.ReadAsync(response, cancellationToken).ConfigureAwait(false);
-      } finally {
-        response.Dispose();
+      Answer answer = await SendOnceAsync(credentials, method, path, body, cancellationToken).ConfigureAwait(false);
+      if (answer.StatusCode == HttpStatusCode.Unauthorized) {
+        credentials = await _tokenRefresher.RefreshAsync(source, cancellationToken).ConfigureAwait(false);
+        answer = await SendOnceAsync(credentials, method, path, body, cancellationToken).ConfigureAwait(false);
       }
+      return answer.GetContent();
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(
+    private async Task<Answer> SendOnceAsync(
         JiraCredentials credentials,
         HttpMethod method,
         string path,
@@ -70,7 +64,7 @@ namespace DenisB.TagPlugins.Jira.Client {
         Content = body == null ? null : JsonText.ToContent(body),
       };
       request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credentials.AccessToken);
-      return await _sender.SendAsync(request, cancellationToken).ConfigureAwait(false);
+      return await Answer.GetAsync(_sender, request, path.Split('?')[0], cancellationToken).ConfigureAwait(false);
     }
   }
 }

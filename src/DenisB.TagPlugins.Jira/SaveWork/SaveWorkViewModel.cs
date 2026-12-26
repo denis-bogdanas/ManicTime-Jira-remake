@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Client.Main.Views;
 using Finkit.ManicTime.Common;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.SaveWork {
   /// <summary>The dialog that saves the tag entries of a range of days as work in Jira.</summary>
@@ -15,7 +16,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
 
     private readonly JiraConnections _connections;
     private readonly WorkPush _push;
+    private readonly ISaveWorkDialogs _dialogs;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<SaveWorkViewModel> _logger;
 
     private JiraConnection? _selectedConnection;
     private DateTime _from;
@@ -25,10 +28,17 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     private string _lastSave = "";
 
     public SaveWorkViewModel(
-        JiraConnections connections, WorkPush push, IDayView dayView, TimeProvider timeProvider) {
+        JiraConnections connections,
+        WorkPush push,
+        IDayView dayView,
+        ISaveWorkDialogs dialogs,
+        TimeProvider timeProvider,
+        ILogger<SaveWorkViewModel> logger) {
       _connections = connections;
       _push = push;
+      _dialogs = dialogs;
       _timeProvider = timeProvider;
+      _logger = logger;
 
       Name = Texts.Get("SaveTagsAsWork");
       Connections = connections.GetAll();
@@ -131,14 +141,20 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       ShowNothingToSave = false;
       SaveCommand.CanExecute = false;
       IsBusy = true;
+      Exception? failure = null;
       try {
         PushReport report = await Task.Run(() => _push.PushAsync(connectionId, from, to, CancellationToken.None));
         ShowNothingToSave = !report.HasTaskEntries;
         await Task.Run(() => StoreLastSave(connectionId, from, to));
         UpdateLastSave();
-      } finally {
-        IsBusy = false;
-        SaveCommand.CanExecute = true;
+      } catch (Exception error) {
+        _logger.LogError(error, "The push failed.");
+        failure = error;
+      }
+      IsBusy = false;
+      SaveCommand.CanExecute = true;
+      if (failure != null) {
+        _dialogs.ShowError(WindowHost, failure);
       }
     }
 

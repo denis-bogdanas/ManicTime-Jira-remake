@@ -94,6 +94,22 @@ namespace DenisB.TagPlugins.Jira.Client {
       }
     }
 
+    /// <summary>Creates a worklog of the user.</summary>
+    /// <param name="issueKey">The key of the issue.</param>
+    /// <param name="started">The start.</param>
+    /// <param name="seconds">The duration. Jira cuts it to whole minutes and refuses less than one.</param>
+    /// <param name="comment">The comment, or null.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task AddWorklogAsync(
+        string issueKey, DateTimeOffset started, int seconds, string? comment, CancellationToken cancellationToken) {
+      var body = new {
+        TimeSpentSeconds = seconds * 1.0m,
+        Started = JiraTimeConverter.Format(started),
+        Comment = comment,
+      };
+      return _sender.SendAsync(_credentials, HttpMethod.Post, GetWorklogPath(issueKey), body, cancellationToken);
+    }
+
     /// <summary>Deletes a worklog. A worklog that does not exist any more raises no error.</summary>
     public async Task DeleteWorklogAsync(string issueKey, string worklogId, CancellationToken cancellationToken) {
       string path = $"{GetWorklogPath(issueKey)}/{worklogId}";

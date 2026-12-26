@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -8,6 +9,8 @@ namespace DenisB.TagPlugins.Jira.Client {
   public static class JsonText {
     private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web) {
       DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+      // The default also escapes characters for HTML pages, such as the plus sign of a time offset.
+      Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     /// <summary>Returns the content of a request.</summary>

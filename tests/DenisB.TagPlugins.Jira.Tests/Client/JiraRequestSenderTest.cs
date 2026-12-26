@@ -106,7 +106,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
       _cloud.Http.On(HttpMethod.Get, _path).Reply(401, "no");
 
       var error = await Assert.ThrowsAsync<JiraApiException>(SendAsync);
-      Assert.Equal("StatusCode: 401, Content: no", error.Message);
+      Assert.Equal("GET /rest/api/2/status: StatusCode: 401, Content: no", error.Message);
       Assert.Equal(2, _cloud.Http.RequestsTo(HttpMethod.Get, _path).Count);
       Assert.Single(_cloud.Http.RequestsTo(HttpMethod.Post, "/oauth/token"));
     }
@@ -146,7 +146,8 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
 
       var error = await Assert.ThrowsAsync<JiraApiException>(SendAsync);
       Assert.Equal(HttpStatusCode.InternalServerError, error.StatusCode);
-      Assert.Equal("""StatusCode: 500, Content: {"errorMessages":["broken"]}""", error.Message);
+      Assert.Equal(
+          """GET /rest/api/2/status: StatusCode: 500, Content: {"errorMessages":["broken"]}""", error.Message);
     }
 
     [Fact]
@@ -156,7 +157,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
 
       var error = await Assert.ThrowsAsync<JiraApiException>(SendAsync);
       Assert.Equal(
-          "StatusCode: 403, Content: JIRA's CAPTCHA feature has been triggered. "
+          "GET /rest/api/2/status: StatusCode: 403, Content: JIRA's CAPTCHA feature has been triggered. "
               + "Please login in JIRA application to confirm CAPTCHA.",
           error.Message);
     }

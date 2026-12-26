@@ -150,7 +150,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       _viewModel.Initialize(_stored);
       await _viewModel.Connecting;
 
-      Assert.Equal("StatusCode: 500, Content: broken", _viewModel.Error?.Message);
+      Assert.Equal("GET /rest/api/2/status: StatusCode: 500, Content: broken", _viewModel.Error?.Message);
       Assert.True(_viewModel.ShowConnectionForm);
       Assert.False(_viewModel.IsRefreshTokenRefused);
       Assert.False(_viewModel.ShowStartingTags);

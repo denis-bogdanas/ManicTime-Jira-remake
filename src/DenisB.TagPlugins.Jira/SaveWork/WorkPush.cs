@@ -7,7 +7,11 @@ using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.Settings;
 
 namespace DenisB.TagPlugins.Jira.SaveWork {
-  /// <summary>Saves the tag entries of a range of days as worklogs in Jira.</summary>
+  /// <summary>
+  /// Saves the tag entries of a range of days as worklogs in Jira. After a push, Jira holds for the range exactly the
+  /// worklogs that the tag entries stand for. A push finishes all its reads before its first write, so an error of a
+  /// read leaves Jira as it is.
+  /// </summary>
   public class WorkPush {
     private readonly ITagTimeline _timeline;
     private readonly JiraConnections _connections;
@@ -19,29 +23,80 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       _clientFactory = clientFactory;
     }
 
-    /// <summary>Pushes the days from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    /// <summary>
+    /// Pushes the days from <paramref name="from"/> to <paramref name="to"/>. Throws when a read fails. A write that
+    /// fails marks its row, and the other writes go on.
+    /// </summary>
     /// <param name="connectionId">The connection to push to.</param>
     /// <param name="from">The first day.</param>
     /// <param name="to">The last day.</param>
     /// <param name="cancellationToken">Stops the push.</param>
     public async Task<PushReport> PushAsync(
         int connectionId, DateOnly from, DateOnly to, CancellationToken cancellationToken) {
-      JiraConnection connection = _connections.Get(connectionId);
       JiraClient client = _clientFactory.Create(connectionId);
-      IReadOnlyList<TagEntry> entries = await _timeline
-          .GetEntriesAsync(ToStart(from), ToStart(to.AddDays(1)), cancellationToken).ConfigureAwait(false);
-      IReadOnlyList<WorkItem> items = WorkSelection.Order(
-          WorkSelection.Select(entries, connection.StartingTags, from, to),
-          connection.Settings.ProjectModelItems ?? []);
-      if (items.Count > 0) {
-        // Jira refuses a query with an empty list of keys.
-        string query = PushQuery.FindTasks(items.Select(item => item.TaskKey), connection.Settings);
-        await SearchAsync(client, query, cancellationToken).ConfigureAwait(false);
+      PushPlan plan = await PlanAsync(client, _connections.Get(connectionId), from, to, cancellationToken)
+          .ConfigureAwait(false);
+
+      foreach ((string taskKey, JiraWorklog worklog) in plan.Deletions) {
+        await TryAsync(() => client.DeleteWorklogAsync(taskKey, worklog.Id, cancellationToken)).ConfigureAwait(false);
       }
-      return new PushReport(items.Count > 0);
+      var rows = new List<PushRow>();
+      foreach (PushStep step in plan.Steps) {
+        rows.Add(await SaveAsync(client, step, cancellationToken).ConfigureAwait(false));
+      }
+      return new PushReport(plan.Steps.Count > 0, rows);
     }
 
     private static DateTime ToStart(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
+
+    private static async Task<PushRow> SaveAsync(
+        JiraClient client, PushStep step, CancellationToken cancellationToken) {
+      WorkItem item = step.Item;
+      var row = new PushRow(
+          DateOnly.FromDateTime(item.Start), item.TaskKey, item.Duration, item.Note, PushAction.Skip);
+      if (step.IsSaved) {
+        return row with { SkipReason = Texts.Get("AlreadySaved") };
+      }
+      WorklogDraft worklog = step.Worklog;
+      Exception? error = await TryAsync(() => client.AddWorklogAsync(
+          worklog.TaskKey, worklog.Started, worklog.Seconds, worklog.Comment, cancellationToken)).ConfigureAwait(false);
+      return row with { Action = PushAction.Add, Error = error };
+    }
+
+    /// <summary>Runs a write and returns its error, or null when it succeeded.</summary>
+    private static async Task<Exception?> TryAsync(Func<Task> write) {
+      try {
+        await write().ConfigureAwait(false);
+        return null;
+      } catch (Exception error) {
+        return error;
+      }
+    }
+
+    /// <summary>Returns the worklogs of the user that start on a day of the range, with the keys of their tasks.</summary>
+    private static async Task<IReadOnlyList<(string TaskKey, JiraWorklog Worklog)>> ReadWorklogsAsync(
+        JiraClient client,
+        string accountId,
+        TimeZoneInfo profileTimeZone,
+        IEnumerable<string> taskKeys,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken) {
+      IReadOnlyList<JiraIssue> issues = await SearchAsync(client, PushQuery.FindWorklogs(from, to), cancellationToken)
+          .ConfigureAwait(false);
+      var worklogs = new List<(string TaskKey, JiraWorklog Worklog)>();
+      IEnumerable<string> keys = issues.Select(issue => issue.Key).Concat(taskKeys);
+      foreach (string key in keys.Distinct(StringComparer.OrdinalIgnoreCase)) {
+        IReadOnlyList<JiraWorklog> all = await client.GetWorklogsAsync(key, cancellationToken).ConfigureAwait(false);
+        worklogs.AddRange(
+            from worklog in all
+            where worklog.Author?.AccountId == accountId
+            let day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(worklog.Started, profileTimeZone).DateTime)
+            where day >= @from && day <= to
+            select (key, worklog));
+      }
+      return worklogs;
+    }
 
     /// <summary>Returns the issues of all pages of a query.</summary>
     private static async Task<IReadOnlyList<JiraIssue>> SearchAsync(
@@ -58,6 +113,30 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
         }
       }
       throw new SearchCapException();
+    }
+
+    /// <summary>Reads all that a push needs and compares the two sides.</summary>
+    private async Task<PushPlan> PlanAsync(
+        JiraClient client, JiraConnection connection, DateOnly from, DateOnly to, CancellationToken cancellationToken) {
+      IReadOnlyList<TagEntry> entries = await _timeline
+          .GetEntriesAsync(ToStart(from), ToStart(to.AddDays(1)), cancellationToken).ConfigureAwait(false);
+      IReadOnlyList<WorkItem> items = WorkSelection.Order(
+          WorkSelection.Select(entries, connection.StartingTags, from, to),
+          connection.Settings.ProjectModelItems ?? []);
+
+      JiraUser user = await client.GetMyselfAsync(cancellationToken).ConfigureAwait(false);
+      TimeZoneInfo timeZone = user.TimeZone == null
+          ? TimeZoneInfo.Local
+          : TimeZoneInfo.FindSystemTimeZoneById(user.TimeZone);
+      if (items.Count > 0) {
+        // Jira refuses a query with an empty list of keys.
+        string query = PushQuery.FindTasks(items.Select(item => item.TaskKey), connection.Settings);
+        await SearchAsync(client, query, cancellationToken).ConfigureAwait(false);
+      }
+      IReadOnlyList<(string TaskKey, JiraWorklog Worklog)> worklogs = await ReadWorklogsAsync(
+          client, user.AccountId, timeZone, items.Select(item => item.TaskKey), from, to, cancellationToken)
+          .ConfigureAwait(false);
+      return PushPlan.Create(items.Select(item => (item, WorklogDraft.Create(item, timeZone))), worklogs);
     }
   }
 }

@@ -54,6 +54,13 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
       return route;
     }
 
+    /// <summary>Removes a route, so that the routes before it answer again.</summary>
+    public void Remove(StubRoute route) {
+      lock (_lock) {
+        _routes.Remove(route);
+      }
+    }
+
     /// <summary>Returns the received requests with a method and a path.</summary>
     public IReadOnlyList<RecordedRequest> RequestsTo(HttpMethod method, string path) {
       return [.. Requests.Where(request => request.Method == method.Method && request.Path == path)];

@@ -70,5 +70,260 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Contains("more than 10,000 tasks", error.Message);
       Assert.Equal(100, _stub.KeyLookups.Count);
     }
+
+    [Fact]
+    [Case("T5.5-1")]
+    [Case("T5.5-2")]
+    public async Task CreatesAWorklogOnce() {
+      _stub.Tag("9:00", "10:00", "n1", "#PAY-1");
+      PushRow row = Assert.Single((await _stub.PushAsync()).Rows);
+      Assert.Equal(new PushRow(PushStub.Day, "PAY-1", TimeSpan.FromHours(1), "n1", PushAction.Add), row);
+      RecordedRequest request = _stub.Cloud.Http.Requests[^1];
+      Assert.Equal(
+          """{"timeSpentSeconds":3600.0,"started":"2026-01-08T09:00:00.000+0000","comment":"n1"}""", request.Body);
+
+      row = Assert.Single((await _stub.PushAsync()).Rows);
+      Assert.Equal(PushAction.Skip, row.Action);
+      Assert.Equal("Already saved.", row.SkipReason);
+      Assert.Equal(["POST PAY-1"], _stub.Writes);
+    }
+
+    [Theory]
+    [Case("T5.5-3")]
+    [Case("T5.5-7")]
+    [Case("T5.5-8")]
+    [Case("T5.5-9")]
+    [InlineData("#PAY-1", "9:00", "10:30", "Fix")]
+    [InlineData("#PAY-1", "9:15", "10:15", "Fix")]
+    [InlineData("#PAY-1", "9:00", "10:00", "fix")]
+    [InlineData("#PAY-1", "9:00", "10:00", null)]
+    [InlineData("#PAY-2", "9:00", "10:00", "Fix")]
+    public async Task ReplacesTheWorklogOfAChangedEntry(string tag, string start, string end, string? note) {
+      _stub.Worklog("PAY-1", "9:00", 60, "Fix").Tag(start, end, note, tag);
+      await _stub.PushAsync();
+      Assert.Equal(["DELETE PAY-1/100", "POST " + tag[1..]], _stub.Writes);
+      Assert.Single(_stub.Worklogs);
+      Assert.DoesNotContain(_stub.Cloud.Http.Requests, request => request.Path.EndsWith("mypermissions"));
+
+      await _stub.PushAsync();
+      Assert.Equal(2, _stub.Writes.Count);
+    }
+
+    [Fact]
+    [Case("T5.5-4")]
+    [Case("T5.5-10")]
+    public async Task DeletesTheWorklogsWithoutAnEntry() {
+      _stub.Worklog("PAY-1", "12:00", 15, "manual entry").Worklog("APP-3", "9:00", 30)
+        .Tag("9:00", "9:30", null, "#PAY-1");
+      await _stub.PushAsync();
+      Assert.Equal(["PAY-1 09:00 30"], _stub.Worklogs);
+      Assert.Equal(["DELETE PAY-1/100", "DELETE APP-3/101", "POST PAY-1"], _stub.Writes);
+      Assert.Equal(
+          "worklogAuthor = currentUser() AND worklogDate >= \"2026-01-08\" AND worklogDate <= \"2026-01-08\"",
+          PushStub.GetQuery(_stub.Cloud.Http.Requests.First(
+              request => request.Path == PushStub.SearchPath && PushStub.IsWorklogSearch(request))));
+    }
+
+    [Theory]
+    [Case("T5.5-6")]
+    [Case("T5.5-28")]
+    [InlineData(true, "POST /rest/api/2/issue/PAY-1/worklog: StatusCode: 500, Content: broken")]
+    [InlineData(false, "POST /rest/api/2/issue/PAY-1/worklog: Jira gave no answer.")]
+    public async Task GoesOnAfterAFailedCreate(bool hasAnswer, string message) {
+      _stub.Tag("9:00", "9:30", null, "#PAY-1").Tag("10:00", "10:30", null, "#APP-1");
+      StubRoute route = _stub.Cloud.Http.On(HttpMethod.Post, PushStub.GetWorklogPath("PAY-1"));
+      _ = hasAnswer ? route.Reply(500, "broken") : route.CloseConnection();
+      PushReport report = await _stub.PushAsync();
+      Assert.StartsWith(message, report.Rows[0].Error!.Message);
+      Assert.Null(report.Rows[1].Error);
+      Assert.Equal(["APP-1 10:00 30"], _stub.Worklogs);
+    }
+
+    [Fact]
+    [Case("T5.5-11")]
+    public async Task DeletesTheWorklogsOfARangeWithoutJiraTags() {
+      _stub.Worklog("PAY-1", "9:00", 60);
+      PushReport report = await _stub.PushAsync();
+      Assert.False(report.HasTaskEntries);
+      Assert.Empty(_stub.Worklogs);
+      Assert.Empty(_stub.KeyLookups);
+    }
+
+    [Fact]
+    [Case("T5.5-12")]
+    public async Task FollowsAMergeAndASplit() {
+      _stub.Tag("9:00", "9:30", "n", "#PAY-1").Tag("9:40", "10:00", "n", "#PAY-1");
+      await _stub.PushAsync();
+      _stub.Timeline.Clear();
+      _stub.Tag("9:00", "10:00", "n", "#PAY-1");
+      await _stub.PushAsync();
+      Assert.Equal(["PAY-1 09:00 60 n"], _stub.Worklogs);
+      _stub.Timeline.Clear();
+      _stub.Tag("9:00", "9:20", "n", "#PAY-1").Tag("9:40", "10:00", "n", "#PAY-1");
+      await _stub.PushAsync();
+      Assert.Equal(["PAY-1 09:00 20 n", "PAY-1 09:40 20 n"], _stub.Worklogs);
+    }
+
+    [Fact]
+    [Case("T5.5-13")]
+    public async Task KeepsOneOfTwoEqualWorklogs() {
+      _stub.Worklog("PAY-1", "9:00", 30).Worklog("PAY-1", "9:00", 30).Tag("9:00", "9:30", null, "#PAY-1");
+      Assert.Equal(PushAction.Skip, Assert.Single((await _stub.PushAsync()).Rows).Action);
+      Assert.Equal(["DELETE PAY-1/101"], _stub.Writes);
+    }
+
+    [Fact]
+    [Case("T5.5-14")]
+    [Case("T5.5-15")]
+    [Case("T5.5-17")]
+    public async Task TouchesOnlyTheWorklogsOfTheUserInTheRange() {
+      _stub.Worklog("APP-3", "-1:59", 1).Worklog("APP-3", "0:00", 1).Worklog("APP-3", "23:59", 1);
+      _stub.Worklog("APP-3", "24:00", 1).Worklog("APP-3", "9:00", 1, "theirs", user: "account-2");
+      await _stub.PushAsync();
+      Assert.Equal(["DELETE APP-3/101", "DELETE APP-3/102"], _stub.Writes);
+    }
+
+    [Theory]
+    [Case("T5.5-16")]
+    [InlineData("one\r\ntwo")]
+    [InlineData(" spaces ")]
+    [InlineData("Zażółć gęślą 日本")]
+    public async Task ComparesTheNoteAsItIs(string note) {
+      _stub.Tag("9:00", "9:30", note, "#PAY-1");
+      await _stub.PushAsync();
+      Assert.Equal(PushAction.Skip, Assert.Single((await _stub.PushAsync()).Rows).Action);
+      Assert.Single(_stub.Writes);
+    }
+
+    [Theory]
+    [Case("T5.5-31")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task TakesABlankNoteForNone(string? note) {
+      _stub.Tag("9:00", "9:30", note, "#PAY-1");
+      await _stub.PushAsync();
+      Assert.DoesNotContain("comment", _stub.Cloud.Http.Requests[^1].Body);
+      Assert.Equal(PushAction.Skip, Assert.Single((await _stub.PushAsync()).Rows).Action);
+    }
+
+    [Fact]
+    [Case("T5.5-20")]
+    public async Task CreatesOnTheNextPushWhatFailedBefore() {
+      _stub.Worklog("PAY-1", "9:00", 60).Tag("9:00", "10:30", null, "#PAY-1");
+      StubRoute fault = _stub.Cloud.Http.On(HttpMethod.Post, PushStub.GetWorklogPath("PAY-1")).Reply(500, "broken");
+      Assert.NotNull(Assert.Single((await _stub.PushAsync()).Rows).Error);
+      Assert.Empty(_stub.Worklogs);
+      _stub.Cloud.Http.Remove(fault);
+      Assert.Null(Assert.Single((await _stub.PushAsync()).Rows).Error);
+      Assert.Equal(["PAY-1 09:00 90"], _stub.Worklogs);
+    }
+
+    [Theory]
+    [Case("T5.5-25")]
+    [Case("T5.5-26")]
+    [Case("T5.5-34")]
+    [InlineData("GET", "/rest/api/2/myself")]
+    [InlineData("POST", "/rest/api/3/search/jql")]
+    [InlineData("GET", "/rest/api/2/issue/APP-1/worklog")]
+    public async Task WritesNothingWhenAReadFails(string method, string path) {
+      _stub.Worklog("PAY-1", "9:00", 60).Tag("9:00", "10:30", null, "#PAY-1").Tag("11:00", "11:30", null, "#APP-1");
+      _stub.Cloud.Http.On(new HttpMethod(method), CloudStub.Site + path).Reply(500, "broken");
+      var error = await Assert.ThrowsAsync<JiraApiException>(() => _stub.PushAsync());
+      Assert.StartsWith($"{method} {path}: StatusCode: 500", error.Message);
+      Assert.Empty(_stub.Writes);
+    }
+
+    [Fact]
+    [Case("T5.5-25")]
+    public async Task FinishesAllReadsBeforeTheFirstWrite() {
+      _stub.Worklog("PAY-1", "9:00", 60).Tag("9:00", "10:30", null, "#PAY-1").Tag("11:00", "11:30", null, "#APP-1");
+      await _stub.PushAsync();
+      Assert.Equal(
+          [
+            "GET /rest/api/2/myself",
+            "POST /rest/api/3/search/jql",
+            "POST /rest/api/3/search/jql",
+            "GET /rest/api/2/issue/PAY-1/worklog",
+            "GET /rest/api/2/issue/APP-1/worklog",
+            "DELETE /rest/api/2/issue/PAY-1/worklog/100",
+            "POST /rest/api/2/issue/PAY-1/worklog",
+            "POST /rest/api/2/issue/APP-1/worklog",
+          ],
+          _stub.Cloud.Http.Requests.Select(request => request.ToString().Replace(CloudStub.Site, "")));
+    }
+
+    [Fact]
+    [Case("T5.5-27")]
+    public async Task TakesAnIssueThatIsNotFoundAsOneWithoutWorklogs() {
+      _stub.Tag("9:00", "9:30", null, "#PAY-1");
+      _stub.Cloud.Http.On(HttpMethod.Get, PushStub.GetWorklogPath("PAY-1")).Reply(404, "gone");
+      Assert.Null(Assert.Single((await _stub.PushAsync()).Rows).Error);
+      Assert.Equal(["PAY-1 09:00 30"], _stub.Worklogs);
+    }
+
+    [Fact]
+    [Case("T5.5-29")]
+    public async Task FollowsThePagesOfTheWorklogSearch() {
+      _stub.Worklog("APP-3", "9:00", 30).Tag("9:00", "9:30", null, "#PAY-1");
+      _stub.Cloud.Http.On(HttpMethod.Post, PushStub.SearchPath, PushStub.IsWorklogSearch)
+          .Reply(200, PushStub.CreatePage("page-2", "PAY-1"))
+          .Reply(200, PushStub.CreatePage(null, "APP-3"));
+      await _stub.PushAsync();
+      Assert.Equal(["DELETE APP-3/100", "POST PAY-1"], _stub.Writes);
+    }
+
+    [Fact]
+    [Case("T5.5-35")]
+    public async Task StopsWhenTheWorklogSearchReachesTheCap() {
+      _stub.Tag("9:00", "9:30", null, "#PAY-1");
+      _stub.Cloud.Http.On(HttpMethod.Post, PushStub.SearchPath, PushStub.IsWorklogSearch)
+          .Reply(200, PushStub.CreatePage("next"));
+      await Assert.ThrowsAsync<SearchCapException>(() => _stub.PushAsync());
+      Assert.Equal(101, _stub.Cloud.Http.RequestsTo(HttpMethod.Post, PushStub.SearchPath).Count);
+      Assert.Empty(_stub.Writes);
+    }
+
+    [Fact]
+    [Case("T5.5-30")]
+    public async Task CutsTheStartToWholeSeconds() {
+      _stub.Tag("9:00:17.4", "9:30:17.4", null, "#PAY-1");
+      await _stub.PushAsync();
+      Assert.Equal("2026-01-08T09:00:17.000+0000", (string?)_stub.Cloud.Http.Requests[^1].Json["started"]);
+      Assert.Equal(PushAction.Skip, Assert.Single((await _stub.PushAsync()).Rows).Action);
+    }
+
+    [Fact]
+    [Case("T5.5-33")]
+    public async Task CreatesDayByDay() {
+      _stub.Tag("9:00", "9:30", null, "App", "#APP-1").Tag("33:00", "33:30", null, "Payments", "#PAY-1");
+      PushReport report = await _stub.PushAsync(days: 2);
+      Assert.Equal(["POST APP-1", "POST PAY-1"], _stub.Writes);
+      Assert.Equal(["APP-1", "PAY-1"], report.Rows.Select(row => row.TaskKey));
+    }
+
+    [Theory]
+    [Case("T5.5-21")]
+    [InlineData("2026-01-08", "America/New_York", "2026-01-08T09:00:00.000-0500")]
+    [InlineData("2026-07-08", "America/New_York", "2026-07-08T09:00:00.000-0400")]
+    [InlineData("2026-07-08", "Europe/Bucharest", "2026-07-08T09:00:00.000+0300")]
+    public void StartsAtTheSameWallClockTime(string day, string timeZone, string started) {
+      var item = new WorkItem(DateTime.Parse(day).AddHours(9), TimeSpan.FromHours(1), "PAY-1", null, []);
+      WorklogDraft worklog = WorklogDraft.Create(item, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
+      Assert.Equal(started, JiraTimeConverter.Format(worklog.Started));
+    }
+
+    [Theory]
+    [Case("T5.4-8")]
+    [InlineData(20, 1)]
+    [InlineData(60, 1)]
+    [InlineData(89.9, 1)]
+    [InlineData(90, 2)]
+    [InlineData(629, 10)]
+    [InlineData(640, 11)]
+    public void SendsWholeMinutes(double seconds, int minutes) {
+      var item = new WorkItem(PushStub.ToTime("9:00"), TimeSpan.FromSeconds(seconds), "PAY-1", null, []);
+      Assert.Equal(minutes * 60, WorklogDraft.Create(item, TimeZoneInfo.Utc).Seconds);
+    }
   }
 }
