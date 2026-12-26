@@ -12,6 +12,7 @@ namespace DenisB.TagPlugins.Jira {
     private static readonly Dictionary<string, string> _english = new() {
       ["AssignedToMe"] = "Assigned to me",
       ["BrowseProjectsPermissionRequired"] = "You need the permission \"Browse Projects\" to use this project.",
+      ["CapWarning"] = "The import loads only the first {0:N0} tasks.",
       ["ConnectTo"] = "Connect to:",
       ["JiraCloud"] = "Jira Cloud",
       ["JiraSite"] = "Jira site",

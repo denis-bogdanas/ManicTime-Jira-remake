@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -75,6 +76,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
         _isCounting = value;
         OnPropertyChanged(nameof(IsCounting));
         OnPropertyChanged(nameof(ShowCount));
+        OnPropertyChanged(nameof(ShowCapWarning));
       }
     }
 
@@ -86,11 +88,19 @@ namespace DenisB.TagPlugins.Jira.Settings {
         OnPropertyChanged(nameof(CountError));
         OnPropertyChanged(nameof(ShowCountErrorLink));
         OnPropertyChanged(nameof(ShowCount));
+        OnPropertyChanged(nameof(ShowCapWarning));
       }
     }
 
     /// <summary>Whether the window shows the number of tasks.</summary>
     public bool ShowCount => !IsCounting && CountError == null;
+
+    /// <summary>Whether the choices match more tasks than an import loads.</summary>
+    public bool ShowCapWarning => ShowCount && Count > TaskImport.MaxTasks;
+
+    /// <summary>The warning that an import does not load all tasks.</summary>
+    public string CapWarning =>
+        string.Format(CultureInfo.CurrentCulture, Texts.Get("CapWarning"), TaskImport.MaxTasks);
 
     /// <summary>Whether the window shows a link to the error of the last count.</summary>
     public bool ShowCountErrorLink => CountError != null;

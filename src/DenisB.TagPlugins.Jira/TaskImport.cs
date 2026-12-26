@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira {
   /// <summary>Loads the tasks of a connection and turns them into tags.</summary>
@@ -13,10 +14,15 @@ namespace DenisB.TagPlugins.Jira {
     /// <summary>The number of pages after which an import stops.</summary>
     public const int MaxPages = 100;
 
-    private readonly JiraClientFactory _clientFactory;
+    /// <summary>The number of tasks after which an import stops. A page of Jira Cloud holds 100.</summary>
+    public const int MaxTasks = 100 * MaxPages;
 
-    public TaskImport(JiraClientFactory clientFactory) {
+    private readonly JiraClientFactory _clientFactory;
+    private readonly ILogger<TaskImport> _logger;
+
+    public TaskImport(JiraClientFactory clientFactory, ILogger<TaskImport> logger) {
       _clientFactory = clientFactory;
+      _logger = logger;
     }
 
     /// <summary>Tells whether the settings hold all that an import needs.</summary>
@@ -37,9 +43,12 @@ namespace DenisB.TagPlugins.Jira {
         items.AddRange(issues.Issues.Select(CreateItem));
         pageToken = issues.NextPageToken;
         if (string.IsNullOrEmpty(pageToken)) {
-          break;
+          return items;
         }
       }
+      _logger.LogWarning(
+          "The import stopped at its cap of {MaxTasks} tasks. More tasks in Jira match the settings of the connection.",
+          MaxTasks);
       return items;
     }
 

@@ -324,6 +324,24 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       Assert.Equal(["project is not EMPTY ORDER BY createdDate DESC"], _countQueries);
     }
 
+    [Theory]
+    [Case("T3.1-10")]
+    [InlineData(10001, true)]
+    [InlineData(10000, false)]
+    public async Task WarnsWhenTheChoicesMatchMoreTasksThanAnImportLoads(int count, bool isWarning) {
+      _cloud.Http.On(HttpMethod.Post, _countPath).Reply(200, $$"""{"count":{{count}}}""").Reply(500, "broken");
+      _viewModel.Initialize(_stored);
+      await _viewModel.Connecting;
+      await _filter.Counting;
+      Assert.Equal(isWarning, _filter.ShowCapWarning);
+      Assert.Contains("10", _filter.CapWarning);
+      Assert.True(await _viewModel.BeforeOk());
+
+      _filter.IsAssignedToMe = false;
+      await _filter.Counting;
+      Assert.False(_filter.ShowCapWarning);
+    }
+
     [Fact]
     [Case("T3.1-11")]
     public async Task TicksEveryItemOnTheSwitchFromAllToCustom() {

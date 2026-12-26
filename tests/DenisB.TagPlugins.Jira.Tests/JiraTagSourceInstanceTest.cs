@@ -5,6 +5,7 @@ using System.Net.Http;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.Settings;
 using DenisB.TagPlugins.Jira.Tests.Support;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests {
@@ -82,11 +83,22 @@ namespace DenisB.TagPlugins.Jira.Tests {
     }
 
     [Fact]
-    public void StopsAfterTheLastPageOfTheCap() {
-      _cloud.Http.On(HttpMethod.Post, _searchPath).Reply(200, CreatePage("next", ("PAY-1", "One", "Payments")));
+    [Case("T4-9")]
+    public void WarnsWhenItStopsAtTheCap() {
+      _cloud.Http.On(HttpMethod.Post, _searchPath)
+          .Reply(200, CreatePage("next", [.. Enumerable.Repeat(("PAY-1", "One", "Payments"), 100)]));
       Import(_settings);
-      Assert.Equal(TaskImport.MaxPages, _searches.Count);
-      Assert.Equal(TaskImport.MaxPages, _cache.Updates[0].Count);
+      Assert.Equal(100, _searches.Count);
+      Assert.Equal(10000, _cache.Updates[0].Count);
+      Assert.Contains("10000", Assert.Single(_cloud.Log.GetLines(LogLevel.Warning)));
+
+      string lastPage = CreatePage(null, ("PAY-2", "Two", "Payments"));
+      _cloud.Http.On(HttpMethod.Post, _searchPath)
+          .Reply(_ => new StubAnswer(200, _searches.Count % 100 == 0 ? lastPage : CreatePage("next")));
+      _instance!.RefreshAndStartTimer();
+      Assert.Equal(200, _searches.Count);
+      Assert.Single(_cache.Updates[1]);
+      Assert.Single(_cloud.Log.GetLines(LogLevel.Warning));
     }
 
     [Theory]
@@ -127,7 +139,9 @@ namespace DenisB.TagPlugins.Jira.Tests {
 
     private void Import(JiraTagSourceSettings settings) {
       JiraConnection connection = _cloud.Store.Add("Jira", settings);
-      _instance = new JiraTagSourceInstance(new TaskImport(_cloud.ClientFactory), settings);
+      _instance = new JiraTagSourceInstance(
+        new TaskImport(_cloud.ClientFactory, _cloud.Log.CreateLogger<TaskImport>()),
+        settings);
       _instance.Initialize(connection.Id, _cache);
       _instance.RefreshAndStartTimer();
     }

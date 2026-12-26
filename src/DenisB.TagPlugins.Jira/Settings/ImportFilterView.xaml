@@ -32,9 +32,14 @@
                  Margin="{StaticResource ControlMarginTop}"
                  Text="{views:LocalValue DenisB.TagSource.Jira.NumberOfTasksFound}" />
       <Grid Grid.Row="1" Grid.Column="1" Margin="{StaticResource ControlMarginTop}">
-        <TextBlock AutomationProperties.AutomationId="TaskCount"
-                   Text="{Binding Count}"
-                   Visibility="{Binding ShowCount, Converter={StaticResource VisibleWhenTrue}}" />
+        <StackPanel Orientation="Horizontal"
+                    Visibility="{Binding ShowCount, Converter={StaticResource VisibleWhenTrue}}">
+          <TextBlock AutomationProperties.AutomationId="TaskCount" Text="{Binding Count}" />
+          <TextBlock Margin="{StaticResource ControlMarginLeft}"
+                     AutomationProperties.AutomationId="CapWarning"
+                     Text="{Binding CapWarning}"
+                     Visibility="{Binding ShowCapWarning, Converter={StaticResource VisibleWhenTrue}}" />
+        </StackPanel>
         <TextBlock AutomationProperties.AutomationId="TaskCountRefreshing"
                    Visibility="{Binding IsCounting, Converter={StaticResource VisibleWhenTrue}}">
           <TextBlock Text="{views:LocalValue Refreshing}" /> ...
