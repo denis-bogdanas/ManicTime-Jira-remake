@@ -146,8 +146,10 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       try {
         report = await Task.Run(() => _push.PushAsync(connectionId, from, to, CancellationToken.None));
         ShowNothingToSave = !report.HasTaskEntries;
-        await Task.Run(() => StoreLastSave(connectionId, from, to));
-        UpdateLastSave();
+        if (report.FindLastSavedDay(from, to) is DateOnly last) {
+          await Task.Run(() => StoreLastSave(connectionId, from, last));
+          UpdateLastSave();
+        }
       } catch (Exception error) {
         _logger.LogError(error, "The push failed.");
         failure = error;

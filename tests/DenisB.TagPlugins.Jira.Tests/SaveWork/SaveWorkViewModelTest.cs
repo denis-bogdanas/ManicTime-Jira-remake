@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.SaveWork;
@@ -68,7 +69,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       dialog.To = _day.AddDays(99);
       await dialog.SaveAsync();
       Assert.False(dialog.ShowRangeWarning);
-      Assert.Equal($"{Format(_day)} - {Format(_day.AddDays(99))}", dialog.LastSave);
+      Assert.Equal("Never", dialog.LastSave);
     }
 
     [Fact]
@@ -118,6 +119,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     [InlineData(true)]
     [InlineData(false)]
     public async Task ShowsAndLogsTheErrorOfAFailedRead(bool hasJiraTag) {
+      _push.Worklog("PAY-1", "9:00", 30);
       SaveWorkViewModel dialog = CreateDialog();
       await dialog.SaveAsync();
       Assert.True(dialog.ShowNothingToSave);
@@ -134,6 +136,57 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal(Format(_day), dialog.LastSave);
       Assert.True(dialog.SaveCommand.CanExecute);
       Assert.False(dialog.IsBusy);
+    }
+
+    [Theory]
+    [Case("T5.1-5")]
+    [Case("T5.1-8")]
+    [Case("T5.1-15")]
+    [Case("T5.1-20")]
+    [Case("T5.5-11")]
+    [InlineData(null, "")]
+    [InlineData(1, "delete")]
+    [InlineData(1, "add")]
+    [InlineData(1, "saved")]
+    [InlineData(null, "unknown")]
+    [InlineData(null, "failed")]
+    [InlineData(2, "add", "add", "failed")]
+    [InlineData(2, "add", "", "failed")]
+    [InlineData(null, "", "", "failed")]
+    [InlineData(null, "failed", "add")]
+    [InlineData(3, "", "add", "unknown")]
+    public void FindsTheLastSavedDay(int? count, params string[] days) {
+      var rows = new List<PushRow>();
+      for (int i = 0; i < days.Length; i++) {
+        var row = new PushRow(PushStub.Day.AddDays(i), "PAY-1", TimeSpan.FromHours(1), null, PushAction.Add);
+        if (days[i] != "") {
+          rows.Add(days[i] switch {
+            "delete" => row with { Action = PushAction.Delete },
+            "saved" => row with { Action = PushAction.Skip, SkipReason = SkipReason.AlreadySaved },
+            "unknown" => row with { Action = PushAction.Skip, SkipReason = SkipReason.TaskNotReturned },
+            "failed" => row with { Error = new InvalidOperationException() },
+            _ => row,
+          });
+        }
+      }
+      DateOnly? last = new PushReport(true, rows)
+          .FindLastSavedDay(PushStub.Day, PushStub.Day.AddDays(days.Length - 1));
+      Assert.Equal(count, last?.DayNumber - PushStub.Day.DayNumber + 1);
+    }
+
+    [Fact]
+    [Case("T5.1-20")]
+    public async Task ShowsTheDaysBeforeTheFirstFailure() {
+      _push.Tag("9:00", "9:30", null, "#PAY-1").Tag("33:00", "33:30", null, "#PAY-1")
+        .Tag("57:00", "57:30", null, "#APP-1");
+      _cloud.Http.On(HttpMethod.Post, PushStub.GetWorklogPath("APP-1")).Reply(500, "broken");
+      SaveWorkViewModel dialog = CreateDialog();
+      dialog.To = _day.AddDays(2);
+      await dialog.SaveAsync();
+      Assert.Equal($"{Format(_day)} - {Format(_day.AddDays(1))}", dialog.LastSave);
+      dialog.From = _day.AddDays(2);
+      await dialog.SaveAsync();
+      Assert.Equal($"{Format(_day)} - {Format(_day.AddDays(1))}", dialog.LastSave);
     }
 
     private static string Format(DateTime day) => day.ToDateTimeString(DateTimeFormat.LongDate);
