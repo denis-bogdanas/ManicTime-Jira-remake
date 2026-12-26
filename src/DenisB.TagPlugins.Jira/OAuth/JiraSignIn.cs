@@ -31,13 +31,14 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     }
 
     /// <summary>
-    /// Opens the consent page in the browser, waits for the user and returns what the user has granted.
+    /// Opens the consent page in the browser, waits for the user and returns what the user has granted. The user has
+    /// opened at least one site to the plugin.
     /// </summary>
     public async Task<UserGrant> AuthorizeAsync(CancellationToken cancellationToken) {
       var secrets = new SignInSecrets();
       using var listener = CallbackListener.Start(_app, _timeProvider);
       _browser.Open(CreateAuthorizeUrl(listener.RedirectUri, secrets));
-      string? code = await listener.WaitForCodeAsync(secrets.State, cancellationToken).ConfigureAwait(false);
+      string code = await listener.WaitForCodeAsync(secrets.State, cancellationToken).ConfigureAwait(false);
 
       TokenAnswer tokens = await _accountClient
           .ExchangeCodeAsync(code, secrets.Verifier, listener.RedirectUri, cancellationToken)
@@ -45,6 +46,9 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       DateTime expiresAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(tokens.ExpiresIn);
       IReadOnlyList<JiraSite> sites = await _accountClient.GetSitesAsync(tokens.AccessToken, cancellationToken)
           .ConfigureAwait(false);
+      if (sites.Count == 0) {
+        throw new SignInRefusedException("Your account has access to no Jira site.");
+      }
       return new UserGrant(tokens.AccessToken, tokens.RefreshToken, expiresAt, sites);
     }
 

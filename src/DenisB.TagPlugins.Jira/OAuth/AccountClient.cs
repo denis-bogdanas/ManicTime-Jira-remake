@@ -23,7 +23,7 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     /// request.
     /// </summary>
     public Task<TokenAnswer> ExchangeCodeAsync(
-        string? code, string verifier, string redirectUri, CancellationToken cancellationToken) {
+        string code, string verifier, string redirectUri, CancellationToken cancellationToken) {
       return RequestTokensAsync(
           new {
             grant_type = "authorization_code",

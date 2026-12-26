@@ -8,7 +8,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Tests.Support;
 using Xunit;
@@ -94,20 +93,6 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     }
 
     [Fact]
-    [Case("T2.1-6")]
-    public async Task IgnoresACodeWithAnotherState() {
-      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
-      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("code=foreign&state=foreign");
-      Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
-      Assert.False(signIn.IsCompleted);
-      Assert.Empty(_cloud.Http.Requests);
-
-      await _cloud.Browser.ApproveAsync();
-      await signIn;
-      Assert.Equal("the-code", (string?)_cloud.Http.Requests[0].Json["code"]);
-    }
-
-    [Fact]
     [Case("T2.1-2")]
     public async Task FailsAfterTwoMinutesWithoutACallback() {
       Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
@@ -135,16 +120,50 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
 
     [Fact]
     [Case("T2.1-4")]
-    public async Task AnswersACallbackWithAnErrorWith404() {
-      _cloud.Http.On(HttpMethod.Post, "/oauth/token").Reply(400, """{"error":"invalid_request"}""");
+    public async Task EndsTheSignInWhenTheCallbackCarriesAnError() {
       Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
-      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("error=access_denied");
+      string? state = (await _cloud.Browser.GetParametersAsync())["state"];
+      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync(
+          $"code=x&error=access_denied&error_description=%3Cb%3Eno%3C%2Fb%3E&state={state}");
 
       Assert.Equal(HttpStatusCode.NotFound, page.StatusCode);
       Assert.Contains(
-          "access_denied", await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-      await Assert.ThrowsAsync<JiraApiException>(() => signIn);
+          "access_denied: &lt;b&gt;no&lt;/b&gt;",
+          await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+      var error = await Assert.ThrowsAsync<SignInRefusedException>(() => signIn);
+      Assert.Equal("access_denied: <b>no</b>", error.Message);
+      Assert.Empty(_cloud.Http.Requests);
       Occupy(0).Close();
+    }
+
+    [Theory]
+    [Case("T2.1-6")]
+    [Case("T2.1-10")]
+    [InlineData("")]
+    [InlineData("code=foreign&state=foreign")]
+    [InlineData("code=foreign")]
+    [InlineData("error=access_denied")]
+    public async Task GoesOnWaitingAfterAnyOtherRequest(string query) {
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
+      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync(query);
+      Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
+      Assert.False(signIn.IsCompleted);
+      Assert.Empty(_cloud.Http.Requests);
+
+      await _cloud.Browser.ApproveAsync();
+      await signIn;
+      Assert.Equal("the-code", (string?)_cloud.Http.Requests[0].Json["code"]);
+    }
+
+    [Fact]
+    [Case("T2.1-11")]
+    public async Task ReportsAnAccountWithoutAJiraSite() {
+      _cloud.Http.On(HttpMethod.Get, "/oauth/token/accessible-resources").Reply(200, "[]");
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
+      await _cloud.Browser.ApproveAsync();
+
+      var error = await Assert.ThrowsAsync<SignInRefusedException>(() => signIn);
+      Assert.Equal("Your account has access to no Jira site.", error.Message);
     }
 
     [Fact]
