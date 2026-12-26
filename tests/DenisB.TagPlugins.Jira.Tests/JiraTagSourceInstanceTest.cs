@@ -113,9 +113,10 @@ namespace DenisB.TagPlugins.Jira.Tests {
     }
 
     [Theory]
+    [Case("T4-10")]
     [InlineData(true)]
     [InlineData(false)]
-    public void KeepsTheListWhenAPageFails(bool isFirstPage) {
+    public void KeepsTheListAndLogsTheErrorWhenAPageFails(bool isFirstPage) {
       _cloud.Http.On(HttpMethod.Post, _searchPath)
           .Reply(200, CreatePage("page-2", ("PAY-1", "One", "Payments")))
           .Reply(500, "broken");
@@ -124,6 +125,7 @@ namespace DenisB.TagPlugins.Jira.Tests {
       }
       Assert.Throws<JiraApiException>(() => Import(_settings));
       Assert.Empty(_cache.Updates);
+      Assert.Contains("StatusCode: 500, Content: broken", Assert.Single(_cloud.Log.GetLines(LogLevel.Error)));
     }
 
     private static string CreatePage(
@@ -140,8 +142,9 @@ namespace DenisB.TagPlugins.Jira.Tests {
     private void Import(JiraTagSourceSettings settings) {
       JiraConnection connection = _cloud.Store.Add("Jira", settings);
       _instance = new JiraTagSourceInstance(
-        new TaskImport(_cloud.ClientFactory, _cloud.Log.CreateLogger<TaskImport>()),
-        settings);
+          new TaskImport(_cloud.ClientFactory, _cloud.Log.CreateLogger<TaskImport>()),
+          _cloud.Log.CreateLogger<JiraTagSourceInstance>(),
+          settings);
       _instance.Initialize(connection.Id, _cache);
       _instance.RefreshAndStartTimer();
     }

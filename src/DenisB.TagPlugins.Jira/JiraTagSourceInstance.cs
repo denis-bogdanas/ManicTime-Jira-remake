@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira {
   /// <summary>
@@ -10,10 +12,13 @@ namespace DenisB.TagPlugins.Jira {
   /// </summary>
   public class JiraTagSourceInstance : BasicTagSourceInstance {
     private readonly TaskImport _taskImport;
+    private readonly ILogger<JiraTagSourceInstance> _logger;
 
     private volatile JiraTagSourceSettings _settings;
 
-    public JiraTagSourceInstance(TaskImport taskImport, JiraTagSourceSettings settings) {
+    public JiraTagSourceInstance(
+        TaskImport taskImport, ILogger<JiraTagSourceInstance> logger, JiraTagSourceSettings settings) {
+      _logger = logger;
       _taskImport = taskImport;
       _settings = settings;
     }
@@ -29,8 +34,14 @@ namespace DenisB.TagPlugins.Jira {
       if (!TaskImport.CanLoad(settings)) {
         return;
       }
-      IReadOnlyList<TagSourceItem> items =
-          _taskImport.LoadAsync(InstanceId, settings, CancellationToken.None).GetAwaiter().GetResult();
+      IReadOnlyList<TagSourceItem> items;
+      try {
+        items = _taskImport.LoadAsync(InstanceId, settings, CancellationToken.None).GetAwaiter().GetResult();
+      } catch (Exception error) {
+        // ManicTime does not log the error of an import that its timer started.
+        _logger.LogError(error, "The import of the tasks failed.");
+        throw;
+      }
       TagSourceCache.Update(InstanceId, items, null, persist: true, defaultIsAllowed: false);
     }
   }
