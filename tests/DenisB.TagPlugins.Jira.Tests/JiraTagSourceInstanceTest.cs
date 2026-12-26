@@ -127,7 +127,7 @@ namespace DenisB.TagPlugins.Jira.Tests {
 
     private void Import(JiraTagSourceSettings settings) {
       JiraConnection connection = _cloud.Store.Add("Jira", settings);
-      _instance = new JiraTagSourceInstance(new TaskImport(_cloud.RequestSender, _cloud.Connections), settings);
+      _instance = new JiraTagSourceInstance(new TaskImport(_cloud.ClientFactory), settings);
       _instance.Initialize(connection.Id, _cache);
       _instance.RefreshAndStartTimer();
     }

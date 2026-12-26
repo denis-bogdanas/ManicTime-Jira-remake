@@ -3,6 +3,7 @@ using System.Net.Http;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Settings;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.Tests.Support {
   /// <summary>
@@ -31,6 +32,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
       Connections = new JiraConnections(Store);
       RequestSender = new JiraRequestSender(
           Http.Endpoints, _httpSender, new TokenRefresher(AccountClient, SignIn, Clock), Clock);
+      ClientFactory = new JiraClientFactory(RequestSender, Connections, Log.CreateLogger<JiraClient>());
 
       Http.On(HttpMethod.Post, "/oauth/token")
           .Reply(200, """{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}""");
@@ -72,6 +74,12 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     /// <summary>The sender of the Jira requests.</summary>
     public JiraRequestSender RequestSender { get; }
+
+    /// <summary>The lines that the plugin writes to the log.</summary>
+    public TestLog Log { get; } = new();
+
+    /// <summary>The factory of the clients.</summary>
+    public JiraClientFactory ClientFactory { get; }
 
     /// <inheritdoc />
     public void Dispose() {

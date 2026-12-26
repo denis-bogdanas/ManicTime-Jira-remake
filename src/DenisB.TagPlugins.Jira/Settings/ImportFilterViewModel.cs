@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using DenisB.TagPlugins.Jira.Client;
 using Finkit.ManicTime.Client.Main.Views;
-using Finkit.ManicTime.Shared.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.Settings {
   /// <summary>
@@ -14,6 +14,8 @@ namespace DenisB.TagPlugins.Jira.Settings {
   /// choices match.
   /// </summary>
   public class ImportFilterViewModel : ViewModel {
+    private readonly ILogger<ImportFilterViewModel> _logger;
+
     private JiraClient? _client;
     private string _accountId = "";
     private bool _isLoading;
@@ -23,7 +25,8 @@ namespace DenisB.TagPlugins.Jira.Settings {
     private bool _isCountOutdated;
     private Exception? _countError;
 
-    public ImportFilterViewModel() {
+    public ImportFilterViewModel(ILogger<ImportFilterViewModel> logger) {
+      _logger = logger;
       Projects = new SelectionListViewModel("Projects", Texts.Get("Projects"));
       Statuses = new SelectionListViewModel("Statuses", Texts.Get("TaskStatuses"));
       Projects.SelectionChanged += OnChoiceChanged;
@@ -159,7 +162,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
           CountError = null;
           Count = await CountAsync();
         } catch (Exception error) {
-          ApplicationLog.WriteError(error);
+          _logger.LogError(error, "The count of the tasks failed.");
           CountError = error;
         }
       }

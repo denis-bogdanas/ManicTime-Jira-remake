@@ -5,7 +5,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.OAuth;
-using Finkit.ManicTime.Shared.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.Client {
   /// <summary>The Jira REST calls of the plugin, for one connection.</summary>
@@ -15,10 +15,13 @@ namespace DenisB.TagPlugins.Jira.Client {
 
     private const string _browseProjects = "BROWSE_PROJECTS";
 
+    private readonly ILogger<JiraClient> _logger;
     private readonly JiraRequestSender _sender;
     private readonly ICredentialSource _credentials;
 
-    public JiraClient(JiraRequestSender sender, ICredentialSource credentials) {
+    public JiraClient(
+        JiraRequestSender sender, ICredentialSource credentials, ILogger<JiraClient> logger) {
+      _logger = logger;
       _sender = sender;
       _credentials = credentials;
     }
@@ -49,7 +52,7 @@ namespace DenisB.TagPlugins.Jira.Client {
         return answer.Permissions.TryGetValue(_browseProjects, out JiraPermission? permission)
             && permission.HavePermission;
       } catch (JiraApiException error) {
-        ApplicationLog.WriteError(error);
+        _logger.LogError(error, "The check of the permission to browse the project {Project} failed.", projectKey);
         return false;
       }
     }

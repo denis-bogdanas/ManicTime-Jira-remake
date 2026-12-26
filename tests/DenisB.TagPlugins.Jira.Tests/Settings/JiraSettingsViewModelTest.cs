@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Settings;
 using DenisB.TagPlugins.Jira.Tests.Support;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.Settings {
@@ -20,7 +21,11 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
     private readonly JiraSettingsViewModel _viewModel;
 
     public JiraSettingsViewModelTest() {
-      _viewModel = new JiraSettingsViewModel(_cloud.SignIn, _cloud.RequestSender);
+      _viewModel = new JiraSettingsViewModel(
+          _cloud.SignIn,
+          _cloud.ClientFactory,
+          new ImportFilterViewModel(_cloud.Log.CreateLogger<ImportFilterViewModel>()),
+          _cloud.Log.CreateLogger<JiraSettingsViewModel>());
     }
 
     private ImportFilterViewModel _filter => _viewModel.ImportFilter;

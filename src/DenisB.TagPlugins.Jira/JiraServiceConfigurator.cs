@@ -20,8 +20,10 @@ namespace DenisB.TagPlugins.Jira {
       services.AddSingleton<JiraSignIn>();
       services.AddSingleton<TokenRefresher>();
       services.AddSingleton<JiraRequestSender>();
+      services.AddSingleton<JiraClientFactory>();
       services.AddSingleton<TaskImport>();
       services.AddSingleton<ITagSource, JiraTagSource>();
+      services.AddTransient<ImportFilterViewModel>();
       services.AddTransient<ITagSourceSettingsViewModel, JiraSettingsViewModel>();
     }
   }

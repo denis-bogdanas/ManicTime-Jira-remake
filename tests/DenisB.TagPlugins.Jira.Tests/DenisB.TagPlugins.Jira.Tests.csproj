@@ -20,6 +20,7 @@
     <HostAssembly Include="ManicTime.Api" />
     <HostAssembly Include="ManicTime.Client" />
     <HostAssembly Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <HostAssembly Include="Microsoft.Extensions.Logging.Abstractions" />
     <HostAssembly Include="Newtonsoft.Json" />
   </ItemGroup>
 

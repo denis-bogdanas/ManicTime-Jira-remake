@@ -16,7 +16,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
     private readonly JiraClient _client;
 
     public JiraClientTest() {
-      _client = new JiraClient(_cloud.RequestSender, new HeldCredentials(CloudStub.Credentials));
+      _client = _cloud.ClientFactory.Create(new HeldCredentials(CloudStub.Credentials));
     }
 
     public void Dispose() => _cloud.Dispose();

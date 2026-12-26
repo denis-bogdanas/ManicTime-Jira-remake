@@ -6,7 +6,7 @@ using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.OAuth;
 using Finkit.ManicTime.Client.Main.Views;
 using Finkit.ManicTime.Common.TagSources;
-using Finkit.ManicTime.Shared.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.Settings {
   /// <summary>
@@ -15,7 +15,8 @@ namespace DenisB.TagPlugins.Jira.Settings {
   /// </summary>
   public class JiraSettingsViewModel : TagSourceSettingsViewModel {
     private readonly JiraSignIn _signIn;
-    private readonly JiraRequestSender _requestSender;
+    private readonly JiraClientFactory _clientFactory;
+    private readonly ILogger<JiraSettingsViewModel> _logger;
 
     private CancellationTokenSource _cancel = new();
     private ICredentialSource? _credentials;
@@ -26,9 +27,15 @@ namespace DenisB.TagPlugins.Jira.Settings {
     private JiraSite? _selectedSite;
     private TaskCompletionSource<JiraSite>? _siteChoice;
 
-    public JiraSettingsViewModel(JiraSignIn signIn, JiraRequestSender requestSender) {
+    public JiraSettingsViewModel(
+        JiraSignIn signIn,
+        JiraClientFactory clientFactory,
+        ImportFilterViewModel importFilter,
+        ILogger<JiraSettingsViewModel> logger) {
       _signIn = signIn;
-      _requestSender = requestSender;
+      _clientFactory = clientFactory;
+      _logger = logger;
+      ImportFilter = importFilter;
       ConnectCommand = new DelegateCommand(Connect) { CanExecute = true };
       EditConnectionCommand = new DelegateCommand(EditConnection) { CanExecute = true };
       UseSiteCommand = new DelegateCommand(UseSite);
@@ -45,7 +52,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
     public DelegateCommand UseSiteCommand { get; }
 
     /// <summary>The rows that decide which tasks the plugin imports.</summary>
-    public ImportFilterViewModel ImportFilter { get; } = new();
+    public ImportFilterViewModel ImportFilter { get; }
 
     /// <summary>The running sign-in or load, or the last one.</summary>
     public Task Connecting { get; private set; } = Task.CompletedTask;
@@ -191,7 +198,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
         IsRefreshTokenRefused = false;
         IsLoaded = true;
       } catch (Exception error) {
-        ApplicationLog.WriteError(error);
+        _logger.LogError(error, "The connection to Jira failed.");
         IsLoaded = false;
         IsRefreshTokenRefused = IsRefusedRefreshToken(error);
         Error = cancellationToken.IsCancellationRequested ? new OperationCanceledException("Canceled by user") : error;
@@ -208,7 +215,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
           ? _settings
           : _settings with { ProjectModelItems = null, IssueStatusesModelItems = null };
       await ImportFilter.LoadAsync(
-          new JiraClient(_requestSender, _credentials), credentials.AccountId, settings, cancellationToken);
+          _clientFactory.Create(_credentials), credentials.AccountId, settings, cancellationToken);
     }
 
     private async Task<JiraCredentials> SignInAsync(CancellationToken cancellationToken) {

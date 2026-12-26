@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
-using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 
@@ -14,12 +13,10 @@ namespace DenisB.TagPlugins.Jira {
     /// <summary>The number of pages after which an import stops.</summary>
     public const int MaxPages = 100;
 
-    private readonly JiraRequestSender _requestSender;
-    private readonly JiraConnections _connections;
+    private readonly JiraClientFactory _clientFactory;
 
-    public TaskImport(JiraRequestSender requestSender, JiraConnections connections) {
-      _requestSender = requestSender;
-      _connections = connections;
+    public TaskImport(JiraClientFactory clientFactory) {
+      _clientFactory = clientFactory;
     }
 
     /// <summary>Tells whether the settings hold all that an import needs.</summary>
@@ -30,7 +27,7 @@ namespace DenisB.TagPlugins.Jira {
     /// <summary>Returns one item with the tags of each task that the settings of a connection choose.</summary>
     public async Task<IReadOnlyList<TagSourceItem>> LoadAsync(
         int connectionId, JiraTagSourceSettings settings, CancellationToken cancellationToken) {
-      var client = new JiraClient(_requestSender, new StoredCredentials(_connections, connectionId));
+      JiraClient client = _clientFactory.Create(connectionId);
       string query = IssueQuery.Create(settings);
       var items = new List<TagSourceItem>();
       string? pageToken = null;
