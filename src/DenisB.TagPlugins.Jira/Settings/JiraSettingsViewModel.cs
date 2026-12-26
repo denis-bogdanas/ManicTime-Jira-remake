@@ -161,7 +161,6 @@ namespace DenisB.TagPlugins.Jira.Settings {
       return Task.FromResult(
           IsLoaded
               && !IsRefreshing
-              && ImportFilter.CountError == null
               && !ImportFilter.Projects.IsNothingChosen
               && !ImportFilter.Statuses.IsNothingChosen);
     }

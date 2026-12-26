@@ -342,6 +342,20 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
     }
 
     [Fact]
+    [Case("T3.1-12")]
+    public async Task AcceptsOkAfterAFailedCount() {
+      _cloud.Http.On(HttpMethod.Post, _countPath).Reply(500, "broken");
+      _viewModel.Initialize(_stored);
+      await _viewModel.Connecting;
+      _filter.IsAssignedToMe = false;
+      await _filter.Counting;
+
+      Assert.True(_filter.ShowCountErrorLink);
+      Assert.False(_filter.ShowCount);
+      Assert.Equal(IssuesAssignedOption.All, (await ConfirmAsync()).IssuesAssignedOption);
+    }
+
+    [Fact]
     [Case("T3.1-13")]
     public async Task StartsWithAllAfterASignInToAnotherSite() {
       _viewModel.Initialize(_stored with {
