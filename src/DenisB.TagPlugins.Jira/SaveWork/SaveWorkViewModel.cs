@@ -20,6 +20,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SaveWorkViewModel> _logger;
 
+    /// <summary>Stops the running push. It is null when none runs.</summary>
+    private CancellationTokenSource? _cancel;
+
     private JiraConnection? _selectedConnection;
     private DateTime _from;
     private DateTime _to;
@@ -123,6 +126,14 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       }
     }
 
+    /// <summary>
+    /// Stops the running push. The dialog stays open until the push has ended. Returns false when no push runs.
+    /// </summary>
+    public bool CancelPush() {
+      _cancel?.Cancel();
+      return _cancel != null;
+    }
+
     /// <summary>Checks the range and pushes it.</summary>
     public async Task SaveAsync() {
       if (SelectedConnection == null || IsBusy) {
@@ -141,26 +152,43 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       ShowNothingToSave = false;
       SaveCommand.CanExecute = false;
       IsBusy = true;
+      using var cancel = new CancellationTokenSource();
+      _cancel = cancel;
       PushReport? report = null;
       Exception? failure = null;
       try {
-        report = await Task.Run(() => _push.PushAsync(connectionId, from, to, CancellationToken.None));
+        report = await Task.Run(() => _push.PushAsync(connectionId, from, to, cancel.Token));
         ShowNothingToSave = !report.HasTaskEntries;
         if (report.FindLastSavedDay(from, to) is DateOnly last) {
           await Task.Run(() => StoreLastSave(connectionId, from, last));
           UpdateLastSave();
         }
+      } catch (OperationCanceledException) when (cancel.IsCancellationRequested) {
+        // The push had changed nothing yet.
       } catch (Exception error) {
         _logger.LogError(error, "The push failed.");
         failure = error;
       }
+      _cancel = null;
       IsBusy = false;
       SaveCommand.CanExecute = true;
       if (failure != null) {
         _dialogs.ShowError(WindowHost, failure);
-      } else if (report!.Rows.Count > 0) {
+      } else if (report?.Rows.Count > 0) {
         _dialogs.ShowResult(WindowHost, report, _connections.Get(connectionId).Settings.Url);
       }
+    }
+
+    /// <summary>
+    /// Handles the Cancel button, Esc and the close button of the title bar. Each of them stops a running push, and
+    /// closes the dialog when none runs.
+    /// </summary>
+    protected override void OnWindowHostClosing(ref bool cancel) {
+      if (CancelPush()) {
+        cancel = true;
+        return;
+      }
+      base.OnWindowHostClosing(ref cancel);
     }
 
     private void StoreLastSave(int connectionId, DateOnly from, DateOnly to) {

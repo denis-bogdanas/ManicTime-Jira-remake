@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.SaveWork;
@@ -189,7 +190,112 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal($"{Format(_day)} - {Format(_day.AddDays(1))}", dialog.LastSave);
     }
 
+    [Fact]
+    [Case("T5.1-10")]
+    [Case("T5.1-18")]
+    public async Task CancelDuringTheReadsChangesNothing() {
+      _push.Worklog("PAY-1", "9:00", 30).Tag("9:00", "9:30", null, "#PAY-2")
+        .Tag("10:00", "10:30", null, "#A-1", "#A-2");
+      SaveWorkViewModel dialog = CreateDialog();
+      var hold = new StubHold();
+      _cloud.Http.On(HttpMethod.Post, PushStub.SearchPath, PushStub.IsWorklogSearch)
+          .ReplyHeld(hold, 200, PushStub.CreatePage(null, "PAY-1"));
+      int count = await CancelAsync(dialog, hold);
+      Assert.Equal(count, _cloud.Http.Requests.Count);
+      Assert.Empty(_dialogs.Reports);
+      Assert.Empty(_dialogs.Errors);
+      Assert.False(dialog.ShowNothingToSave);
+      Assert.Equal("Never", dialog.LastSave);
+      Assert.False(dialog.CancelPush());
+      Assert.True(dialog.SaveCommand.CanExecute);
+    }
+
+    [Fact]
+    [Case("T5.1-11")]
+    public async Task CancelDuringTheDeletionsShowsTheOnesThatWereSent() {
+      _push.Worklog("PAY-1", "9:00", 30).Worklog("APP-1", "10:00", 30);
+      SaveWorkViewModel dialog = CreateDialog();
+      await CancelAsync(dialog, HoldWrite(HttpMethod.Delete, "PAY-1", "/100", 204));
+      Assert.Equal("PAY-1", Assert.Single(Assert.Single(_dialogs.Reports).Rows).TaskKey);
+      Assert.Equal(["DELETE PAY-1/100"], _push.Writes);
+      Assert.True(dialog.ShowNothingToSave);
+      Assert.Equal("Never", dialog.LastSave);
+    }
+
+    [Fact]
+    [Case("T5.1-12")]
+    public async Task CancelDuringTheCreatesKeepsTheFinishedDays() {
+      _push.Tag("9:00", "9:30", null, "#PAY-1").Tag("33:00", "33:30", null, "#PAY-2");
+      _push.Tag("34:00", "34:30", null, "#APP-1").Tag("57:00", "57:30", null, "#PAY-1");
+      SaveWorkViewModel dialog = CreateDialog();
+      dialog.To = _day.AddDays(2);
+      await CancelAsync(dialog, HoldWrite(HttpMethod.Post, "PAY-2", "", 201));
+      Assert.Equal(["PAY-1", "PAY-2"], Assert.Single(_dialogs.Reports).Rows.Select(row => row.TaskKey));
+      Assert.Equal(["POST PAY-1", "POST PAY-2"], _push.Writes);
+      Assert.Equal(Format(_day), dialog.LastSave);
+
+      await dialog.SaveAsync();
+      Assert.Equal(["PAY-1 09:00 30", "APP-1 34:00 30", "PAY-1 57:00 30"], _push.Worklogs);
+    }
+
+    [Fact]
+    [Case("T5.1-13")]
+    public async Task CancelAfterAFailureKeepsTheLastSave() {
+      _push.Tag("9:00", "9:30", null, "#PAY-1").Tag("33:00", "33:30", null, "#APP-1")
+        .Tag("57:00", "57:30", null, "#A-1");
+      _cloud.Http.On(HttpMethod.Post, PushStub.GetWorklogPath("PAY-1")).Reply(500, "broken");
+      SaveWorkViewModel dialog = CreateDialog();
+      dialog.To = _day.AddDays(2);
+      await CancelAsync(dialog, HoldWrite(HttpMethod.Post, "APP-1", "", 201));
+      Assert.Equal([true, false], Assert.Single(_dialogs.Reports).Rows.Select(row => row.Error != null));
+      Assert.Equal("Never", dialog.LastSave);
+    }
+
+    [Fact]
+    [Case("T5.1-17")]
+    public async Task ASkippedRowBelongsToItsDay() {
+      _push.UnknownKeys.Add("PAY-9");
+      _push.Tag("9:00", "9:30", null, "#PAY-1").Tag("10:00", "10:30", null, "#PAY-9");
+      _push.Tag("33:00", "33:30", null, "#PAY-2").Tag("34:00", "34:30", null, "#APP-1");
+      _push.Tag("57:00", "57:30", null, "#PAY-9");
+      SaveWorkViewModel dialog = CreateDialog();
+      dialog.To = _day.AddDays(2);
+      await CancelAsync(dialog, HoldWrite(HttpMethod.Post, "PAY-2", "", 201));
+      Assert.Equal(["PAY-1", "PAY-9", "PAY-2"], Assert.Single(_dialogs.Reports).Rows.Select(row => row.TaskKey));
+      Assert.Equal(Format(_day), dialog.LastSave);
+    }
+
+    [Fact]
+    [Case("T5.1-19")]
+    public async Task ACancelThatStopsNothingHasNoEffect() {
+      _push.Worklog("PAY-1", "9:00", 30);
+      SaveWorkViewModel dialog = CreateDialog();
+      await CancelAsync(dialog, HoldWrite(HttpMethod.Delete, "PAY-1", "/100", 204));
+      Assert.Null(Assert.Single(_dialogs.Reports).FirstUnfinishedDay);
+      Assert.Equal(Format(_day), dialog.LastSave);
+    }
+
     private static string Format(DateTime day) => day.ToDateTimeString(DateTimeFormat.LongDate);
+
+    /// <summary>
+    /// Saves, cancels the push while a request waits for its answer, and returns the number of requests up to then.
+    /// </summary>
+    private async Task<int> CancelAsync(SaveWorkViewModel dialog, StubHold hold) {
+      Task save = dialog.SaveAsync();
+      await hold.Arrived;
+      int count = _cloud.Http.Requests.Count;
+      Assert.False(dialog.SaveCommand.CanExecute);
+      Assert.True(dialog.CancelPush());
+      hold.Release();
+      await save;
+      return count;
+    }
+
+    private StubHold HoldWrite(HttpMethod method, string key, string id, int status) {
+      var hold = new StubHold();
+      _cloud.Http.On(method, PushStub.GetWorklogPath(key) + id).ReplyHeld(hold, status, status == 204 ? "" : "{}");
+      return hold;
+    }
 
     private SaveWorkViewModel CreateDialog() {
       return new SaveWorkViewModel(

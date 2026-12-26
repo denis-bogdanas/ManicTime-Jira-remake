@@ -49,6 +49,17 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     }
 
     [Theory]
+    [Case("T5.1-11")]
+    [Case("T5.1-13")]
+    [InlineData(false, "The push was canceled. The rows show what it did before.")]
+    [InlineData(true, "The push was canceled. The rows show what it did before. 1 of 1 Jira Tags failed to save.")]
+    public void TellsThatThePushWasCanceled(bool hasFailed, string summary) {
+      PushRow row = _added with { Error = hasFailed ? new InvalidOperationException() : null };
+      var report = new PushReport(true, [row]) { FirstUnfinishedDay = PushStub.Day };
+      Assert.Equal(summary, new PushResultViewModel(report, null, _browser, _dialogs).Summary);
+    }
+
+    [Theory]
     [Case("T5.6-4")]
     [InlineData("https://one.example.com")]
     [InlineData("https://one.example.com/")]

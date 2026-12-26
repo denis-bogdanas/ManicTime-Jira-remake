@@ -83,29 +83,23 @@ namespace DenisB.TagPlugins.Jira.Client {
     }
 
     /// <summary>
-    /// Returns the worklogs of an issue that start in a period. An issue that does not exist has none.
+    /// Returns one page of the worklogs of an issue that start in a period. An issue that does not exist has none.
     /// </summary>
     /// <param name="issueKey">The key of the issue.</param>
     /// <param name="start">The first moment of the period.</param>
     /// <param name="end">The first moment after the period.</param>
+    /// <param name="startAt">The number of worklogs on the pages before.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    public async Task<IReadOnlyList<JiraWorklog>> GetWorklogsAsync(
-        string issueKey, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) {
+    public async Task<JiraWorklogPage> GetWorklogsAsync(
+        string issueKey, DateTimeOffset start, DateTimeOffset end, int startAt, CancellationToken cancellationToken) {
       // Jira leaves out a worklog that starts exactly at one of the two limits.
       string path = GetWorklogPath(issueKey)
-          + $"?startedAfter={start.ToUnixTimeMilliseconds() - 1}&startedBefore={end.ToUnixTimeMilliseconds()}";
-      var worklogs = new List<JiraWorklog>();
+          + $"?startedAfter={start.ToUnixTimeMilliseconds() - 1}&startedBefore={end.ToUnixTimeMilliseconds()}"
+          + (startAt == 0 ? "" : $"&startAt={startAt}");
       try {
-        while (true) {
-          string pagePath = worklogs.Count == 0 ? path : $"{path}&startAt={worklogs.Count}";
-          JiraWorklogPage page = await GetAsync<JiraWorklogPage>(pagePath, cancellationToken).ConfigureAwait(false);
-          worklogs.AddRange(page.Worklogs);
-          if (page.Worklogs.Count == 0 || worklogs.Count >= page.Total) {
-            return worklogs;
-          }
-        }
+        return await GetAsync<JiraWorklogPage>(path, cancellationToken).ConfigureAwait(false);
       } catch (JiraApiException error) when (error.StatusCode == HttpStatusCode.NotFound) {
-        return [];
+        return new JiraWorklogPage([], 0);
       }
     }
 

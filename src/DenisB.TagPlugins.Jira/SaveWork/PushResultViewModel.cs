@@ -19,7 +19,10 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       HasFailures = failures > 0;
       Summary = HasFailures
           ? string.Format(CultureInfo.CurrentCulture, Texts.Get("FailedToSave"), failures, Rows.Count)
-          : Texts.Get("AllSaved");
+          : Texts.Get(report.FirstUnfinishedDay == null ? "AllSaved" : "PushCanceled");
+      if (HasFailures && report.FirstUnfinishedDay != null) {
+        Summary = $"{Texts.Get("PushCanceled")} {Summary}";
+      }
       OpenTaskCommand = CreateCommand(row => {
         if (string.IsNullOrEmpty(siteUrl)) {
           return;

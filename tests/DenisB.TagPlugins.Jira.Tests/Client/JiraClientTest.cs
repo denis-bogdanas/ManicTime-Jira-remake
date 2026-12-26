@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,8 +35,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
           "started":"2026-01-05T10:00:00.000+0100","timeSpentSeconds":600,"comment":"note"}]}
           """);
 
-      JiraWorklog worklog = Assert.Single(await _client.GetWorklogsAsync(
-          "TEST-1", CloudStub.Start, CloudStub.Start.AddDays(1), CancellationToken.None));
+      JiraWorklog worklog = Assert.Single(await ReadWorklogsAsync());
       Assert.Equal(
           new JiraWorklog(
               "7",
@@ -49,8 +49,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
     [Fact]
     public async Task TakesAMissingIssueForAnIssueWithoutWorklogs() {
       _cloud.Http.On(HttpMethod.Get, _worklogs).Reply(404, "{}");
-      Assert.Empty(await _client.GetWorklogsAsync(
-          "TEST-1", CloudStub.Start, CloudStub.Start.AddDays(1), CancellationToken.None));
+      Assert.Empty(await ReadWorklogsAsync());
     }
 
     [Fact]
@@ -79,6 +78,11 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
     public void WritesATimeWithAnOffsetWithoutAColon() {
       var time = new DateTimeOffset(2026, 1, 5, 9, 0, 0, 5, new TimeSpan(-3, -30, 0));
       Assert.Equal("2026-01-05T09:00:00.005-0330", JiraTimeConverter.Format(time));
+    }
+
+    private async Task<IReadOnlyList<JiraWorklog>> ReadWorklogsAsync() {
+      return (await _client.GetWorklogsAsync(
+          "TEST-1", CloudStub.Start, CloudStub.Start.AddDays(1), 0, CancellationToken.None)).Worklogs;
     }
   }
 }
