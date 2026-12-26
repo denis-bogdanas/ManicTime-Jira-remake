@@ -1,5 +1,6 @@
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.OAuth;
+using DenisB.TagPlugins.Jira.SaveWork;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 using ManicTime;
@@ -23,6 +24,9 @@ namespace DenisB.TagPlugins.Jira {
       services.AddSingleton<JiraClientFactory>();
       services.AddSingleton<TaskImport>();
       services.AddSingleton<ITagSource, JiraTagSource>();
+      services.AddSingleton<IDayView, HostDayView>();
+      services.AddSingleton<WorkPush>();
+      services.AddTransient<SaveWorkViewModel>();
       services.AddTransient<ImportFilterViewModel>();
       services.AddTransient<ITagSourceSettingsViewModel, JiraSettingsViewModel>();
     }

@@ -1,3 +1,4 @@
+using System;
 using DenisB.TagPlugins.Jira.SaveWork;
 using DenisB.TagPlugins.Jira.Settings;
 using DenisB.TagPlugins.Jira.Tests.Support;
@@ -13,7 +14,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       var eventHub = new TestEventHub();
       var store = new TestConnectionStore();
       JiraConnection connection = store.Add("Jira", new JiraTagSourceSettings());
-      var command = new SaveWorkCommand(eventHub, store);
+      var command = new SaveWorkCommand(eventHub, store, () => throw new InvalidOperationException());
       Assert.True(command.CanExecute);
 
       store.Remove(connection.Id);

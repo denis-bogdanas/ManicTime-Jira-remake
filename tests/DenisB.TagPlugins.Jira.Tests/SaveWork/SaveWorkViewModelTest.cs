@@ -1,0 +1,88 @@
+using System;
+using System.Threading.Tasks;
+using DenisB.TagPlugins.Jira.SaveWork;
+using DenisB.TagPlugins.Jira.Settings;
+using DenisB.TagPlugins.Jira.Tests.Support;
+using Finkit.ManicTime.Common;
+using Xunit;
+
+namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
+  /// <summary>Tests of the Save Work dialog.</summary>
+  public sealed class SaveWorkViewModelTest : IDisposable {
+    private static readonly DateTime _day = new(2026, 1, 8);
+
+    private readonly CloudStub _cloud = new();
+    private readonly TestDayView _dayView = new() { Day = DateOnly.FromDateTime(_day) };
+    private readonly JiraConnection _connection;
+
+    public SaveWorkViewModelTest() {
+      _connection = _cloud.Store.Add("Jira", new JiraTagSourceSettings().WithCredentials(CloudStub.Credentials));
+    }
+
+    public void Dispose() => _cloud.Dispose();
+
+    [Fact]
+    [Case("T5.1-1")]
+    public void StartsOnTheDayOfTheDayView() {
+      SaveWorkViewModel dialog = CreateDialog();
+      Assert.Equal("Save Tags as Work in Jira", dialog.Name);
+      Assert.Equal(_day, dialog.From);
+      Assert.Equal(_day, dialog.To);
+      Assert.Equal("Never", dialog.LastSave);
+      Assert.False(dialog.ShowConnections);
+      Assert.True(dialog.SaveCommand.CanExecute);
+
+      _dayView.Day = null;
+      Assert.Equal(CloudStub.Start.Date, CreateDialog().From);
+    }
+
+    [Fact]
+    [Case("T5.1-2")]
+    public void DragsTheOtherDateAlong() {
+      SaveWorkViewModel dialog = CreateDialog();
+      dialog.From = _day.AddDays(3);
+      Assert.Equal(_day.AddDays(3), dialog.To);
+      dialog.To = _day.AddDays(-2);
+      Assert.Equal(_day.AddDays(-2), dialog.From);
+      dialog.To = _day;
+      Assert.Equal(_day.AddDays(-2), dialog.From);
+    }
+
+    [Fact]
+    [Case("T5.1-3")]
+    public async Task RefusesMoreThanAHundredDays() {
+      SaveWorkViewModel dialog = CreateDialog();
+      dialog.To = _day.AddDays(100);
+      Assert.False(dialog.ShowRangeWarning);
+      await dialog.SaveAsync();
+      Assert.Equal("Maximum sync range is 100 days", dialog.RangeWarning);
+      Assert.Equal(0, _cloud.Store.SaveCount);
+      Assert.Empty(_cloud.Http.Requests);
+
+      dialog.To = _day.AddDays(99);
+      await dialog.SaveAsync();
+      Assert.False(dialog.ShowRangeWarning);
+      Assert.Equal($"{Format(_day)} - {Format(_day.AddDays(99))}", dialog.LastSave);
+    }
+
+    [Fact]
+    [Case("T5.1-7")]
+    public void ShowsTheLastSaveOfTheChosenConnection() {
+      _cloud.Store.Add("Second", _connection.Settings with {
+        LastWorkUpdateFrom = _day,
+        LastWorkUpdateTo = _day,
+      });
+      SaveWorkViewModel dialog = CreateDialog();
+      Assert.True(dialog.ShowConnections);
+      Assert.Equal("Never", dialog.LastSave);
+      dialog.SelectedConnection = dialog.Connections[1];
+      Assert.Equal(Format(_day), dialog.LastSave);
+    }
+
+    private static string Format(DateTime day) => day.ToDateTimeString(DateTimeFormat.LongDate);
+
+    private SaveWorkViewModel CreateDialog() {
+      return new SaveWorkViewModel(_cloud.Connections, new WorkPush(), _dayView, _cloud.Clock);
+    }
+  }
+}
