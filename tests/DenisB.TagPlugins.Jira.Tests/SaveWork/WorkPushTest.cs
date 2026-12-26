@@ -312,6 +312,20 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal(["APP-1", "PAY-1"], report.Rows.Select(row => row.TaskKey));
     }
 
+    [Fact]
+    [Case("T5.5-18")]
+    public async Task ReconcilesAllProjectsAtOnce() {
+      _stub.Tag("9:00", "9:30", null, "#ELSE-1").Tag("10:00", "10:30", null, "#APP-1")
+        .Tag("11:00", "11:30", null, "#PAY-1");
+      await _stub.PushAsync();
+      Assert.Equal(["POST PAY-1", "POST APP-1", "POST ELSE-1"], _stub.Writes);
+
+      PushReport second = await _stub.PushAsync();
+      Assert.Equal(3, _stub.Writes.Count);
+      Assert.All(second.Rows, row => Assert.Equal(SkipReason.AlreadySaved, row.SkipReason));
+      Assert.Equal(3, second.Rows.Count);
+    }
+
     [Theory]
     [Case("T5.5-21")]
     [InlineData("2026-01-08", "America/New_York", "2026-01-08T09:00:00.000-0500")]
