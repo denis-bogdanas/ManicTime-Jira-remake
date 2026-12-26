@@ -7,7 +7,13 @@ The plugin is under development. It works with Jira Cloud:
 - It signs you in to Jira in the browser and imports the tasks of the projects and statuses that you choose.
 - It saves the tag entries of a range of days as worklogs. After a save, your worklogs in Jira match your tag entries for these days. The plugin deletes a worklog of yours that has no tag entry in the range, so edit your time in ManicTime and not in Jira.
 
-Not available yet: Jira Server and Data Center, Tempo, the rounding of durations, and the grouping of tag entries.
+## Differences from the original plugin
+
+The plugin fixes faults of ManicTime's own Jira plugin, "Issues from Jira", and adds features to it. [new-features-fixes.md](new-features-fixes.md) lists every difference, by area of the plugin and by severity.
+
+Start with the entries under "Major". They cover the worklogs that the original duplicates or leaves behind in Jira, the cancel of a running save, and the security of the sign-in.
+
+Features from original that are missing here: Jira Server and Data Center, Tempo, the rounding of durations, and the grouping of tag entries.
 
 ## Build
 
