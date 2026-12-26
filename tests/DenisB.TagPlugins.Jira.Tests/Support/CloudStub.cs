@@ -7,7 +7,8 @@ using DenisB.TagPlugins.Jira.Settings;
 namespace DenisB.TagPlugins.Jira.Tests.Support {
   /// <summary>
   /// A stub in the place of Atlassian and of the browser, with the services of the plugin that talk to it. The stub knows
-  /// one user with one site, and it answers the sign-in and the refresh of a token.
+  /// one user with one site, and it answers the sign-in, the refresh of a token and the requests of the settings window. The site has three
+  /// projects. The user may not browse the project HID.
   /// </summary>
   public sealed class CloudStub : IDisposable {
     /// <summary>The path of the REST API of the site.</summary>
@@ -37,6 +38,12 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
           .Reply(200, """[{"id":"cloud-1","name":"One","url":"https://one.example.com","scopes":[]}]""");
       Http.On(HttpMethod.Get, Site + "/rest/api/2/myself")
           .Reply(200, """{"accountId":"account-1","timeZone":"Etc/UTC"}""");
+      Http.On(HttpMethod.Get, Site + "/rest/api/2/project")
+          .Reply(200, """[{"key":"PAY","name":"Payments"},{"key":"APP","name":"App"},{"key":"HID","name":"Hidden"}]""");
+      Http.On(HttpMethod.Get, Site + "/rest/api/2/status")
+          .Reply(200, """[{"id":"3","name":"In Progress"},{"id":"10001","name":"Done"}]""");
+      Http.On(HttpMethod.Get, Site + "/rest/api/2/mypermissions").Reply(CreatePermissionAnswer);
+      Http.On(HttpMethod.Post, Site + "/rest/api/3/search/approximate-count").Reply(200, """{"count":7}""");
     }
 
     /// <summary>The HTTP stub, for the requests of a test.</summary>
@@ -71,6 +78,12 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
       Browser.Dispose();
       _httpSender.Dispose();
       Http.Dispose();
+    }
+
+    private static StubAnswer CreatePermissionAnswer(RecordedRequest request) {
+      string canBrowse = request.Query["projectKey"] == "HID" ? "false" : "true";
+      return new StubAnswer(
+          200, """{"permissions":{"BROWSE_PROJECTS":{"havePermission":""" + canBrowse + "}}}");
     }
   }
 }

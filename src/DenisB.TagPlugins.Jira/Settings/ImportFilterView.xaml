@@ -1,0 +1,52 @@
+<UserControl x:Class="DenisB.TagPlugins.Jira.Settings.ImportFilterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="clr-namespace:DenisB.TagPlugins.Jira.Settings"
+             xmlns:views="clr-namespace:Finkit.ManicTime.Client.Main.Views;assembly=Finkit.ManicTime.Client">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </UserControl.Resources>
+  <StackPanel>
+    <settings:SelectionListView DataContext="{Binding Projects}" />
+    <settings:SelectionListView Margin="{StaticResource ControlMarginTop}" DataContext="{Binding Statuses}" />
+    <Grid Margin="{StaticResource ControlMarginTop}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width=".4*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="{views:LocalValue DenisB.TagSource.Jira.ShowTasks}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <RadioButton AutomationProperties.AutomationId="ShowTasksAllOption"
+                     Content="{views:LocalValue All}"
+                     IsChecked="{Binding IsAssignedToAnybody}" />
+        <RadioButton Margin="{StaticResource ControlMarginLeft}"
+                     AutomationProperties.AutomationId="ShowTasksAssignedToMeOption"
+                     Content="{views:LocalValue DenisB.TagSource.Jira.AssignedToMe}"
+                     IsChecked="{Binding IsAssignedToMe}" />
+      </StackPanel>
+      <TextBlock Grid.Row="1"
+                 Margin="{StaticResource ControlMarginTop}"
+                 Text="{views:LocalValue DenisB.TagSource.Jira.NumberOfTasksFound}" />
+      <Grid Grid.Row="1" Grid.Column="1" Margin="{StaticResource ControlMarginTop}">
+        <TextBlock AutomationProperties.AutomationId="TaskCount"
+                   Text="{Binding Count}"
+                   Visibility="{Binding ShowCount, Converter={StaticResource VisibleWhenTrue}}" />
+        <TextBlock AutomationProperties.AutomationId="TaskCountRefreshing"
+                   Visibility="{Binding IsCounting, Converter={StaticResource VisibleWhenTrue}}">
+          <TextBlock Text="{views:LocalValue Refreshing}" /> ...
+        </TextBlock>
+        <TextBlock Foreground="Red" Visibility="{Binding ShowCountErrorLink, Converter={StaticResource VisibleWhenTrue}}">
+          <Hyperlink AutomationProperties.AutomationId="TaskCountErrorLink"
+                     Command="{Binding ShowCountErrorCommand}"
+                     Foreground="Red">
+            <TextBlock Text="{views:LocalValue Error}" />
+          </Hyperlink>
+        </TextBlock>
+      </Grid>
+    </Grid>
+  </StackPanel>
+</UserControl>

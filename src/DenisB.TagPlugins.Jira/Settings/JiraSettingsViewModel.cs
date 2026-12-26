@@ -2,28 +2,35 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.OAuth;
 using Finkit.ManicTime.Client.Main.Views;
 using Finkit.ManicTime.Common.TagSources;
 using Finkit.ManicTime.Shared.Logging;
 
 namespace DenisB.TagPlugins.Jira.Settings {
-  /// <summary>The part of ManicTime's tag source settings window that belongs to this plugin.</summary>
+  /// <summary>
+  /// The part of ManicTime's tag source settings window that belongs to this plugin. It shows the connection form until a
+  /// connection has loaded, and the connection with its import filter after that.
+  /// </summary>
   public class JiraSettingsViewModel : TagSourceSettingsViewModel {
     private readonly JiraSignIn _signIn;
+    private readonly JiraRequestSender _requestSender;
 
     private CancellationTokenSource _cancel = new();
-    private JiraCredentials? _credentials;
+    private ICredentialSource? _credentials;
     private Exception? _error;
-    private bool _isConnected;
+    private bool _isLoaded;
     private bool _isRefreshTokenRefused;
     private IReadOnlyList<JiraSite> _sites = [];
     private JiraSite? _selectedSite;
     private TaskCompletionSource<JiraSite>? _siteChoice;
 
-    public JiraSettingsViewModel(JiraSignIn signIn) {
+    public JiraSettingsViewModel(JiraSignIn signIn, JiraRequestSender requestSender) {
       _signIn = signIn;
-      ConnectCommand = new DelegateCommand(async () => await ConnectAsync()) { CanExecute = true };
+      _requestSender = requestSender;
+      ConnectCommand = new DelegateCommand(Connect) { CanExecute = true };
+      EditConnectionCommand = new DelegateCommand(EditConnection) { CanExecute = true };
       UseSiteCommand = new DelegateCommand(UseSite);
       ShowCancelLongRunningTaskButton = true;
     }
@@ -31,8 +38,17 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <summary>Starts the sign-in.</summary>
     public DelegateCommand ConnectCommand { get; }
 
+    /// <summary>Opens the connection form.</summary>
+    public DelegateCommand EditConnectionCommand { get; }
+
     /// <summary>Continues the sign-in with the selected site.</summary>
     public DelegateCommand UseSiteCommand { get; }
+
+    /// <summary>The rows that decide which tasks the plugin imports.</summary>
+    public ImportFilterViewModel ImportFilter { get; } = new();
+
+    /// <summary>The running sign-in or load, or the last one.</summary>
+    public Task Connecting { get; private set; } = Task.CompletedTask;
 
     /// <summary>The sites among which the user has to choose. The list is empty when there is no choice.</summary>
     public IReadOnlyList<JiraSite> Sites {
@@ -58,28 +74,32 @@ namespace DenisB.TagPlugins.Jira.Settings {
       }
     }
 
-    /// <summary>The error of the last attempt to connect, or null.</summary>
+    /// <summary>The error of the last attempt to connect or to load, or null.</summary>
     public Exception? Error {
       get => _error;
       private set {
         _error = value;
         OnPropertyChanged(nameof(Error));
-        OnPropertyChanged(nameof(ShowConnectionStatus));
+        OnPropertyChanged(nameof(ShowError));
       }
     }
 
-    /// <summary>Whether the user is signed in.</summary>
-    public bool IsConnected {
-      get => _isConnected;
+    /// <summary>Whether the window shows <see cref="Error"/>.</summary>
+    public bool ShowError => Error != null;
+
+    /// <summary>Whether the connection has loaded. Until then the window shows the connection form.</summary>
+    public bool IsLoaded {
+      get => _isLoaded;
       private set {
-        _isConnected = value;
-        OnPropertyChanged(nameof(IsConnected));
-        OnPropertyChanged(nameof(ShowConnectionStatus));
+        _isLoaded = value;
+        OnPropertyChanged(nameof(IsLoaded));
+        OnPropertyChanged(nameof(ShowConnectionForm));
+        OnPropertyChanged(nameof(ShowStartingTags));
       }
     }
 
-    /// <summary>Whether the window shows the result of the last attempt to connect.</summary>
-    public bool ShowConnectionStatus => IsConnected || Error != null;
+    /// <summary>Whether the window shows the connection form.</summary>
+    public bool ShowConnectionForm => !IsLoaded;
 
     /// <summary>Whether the form offers "Try connecting again" in the place of the Connect button.</summary>
     public bool IsRefreshTokenRefused {
@@ -91,7 +111,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
     }
 
     /// <inheritdoc />
-    public override bool ShowStartingTags => true;
+    public override bool ShowStartingTags => IsLoaded;
 
     private JiraTagSourceSettings _settings => (JiraTagSourceSettings)Settings;
 
@@ -100,25 +120,26 @@ namespace DenisB.TagPlugins.Jira.Settings {
       Settings = settings ?? new JiraTagSourceSettings();
       _credentials = null;
       Error = null;
-      IsConnected = _settings.IsCloud;
-      IsRefreshTokenRefused = false;
       Sites = [];
+      EditConnection();
+      if (_settings.IsCloud && !string.IsNullOrEmpty(_settings.Username)) {
+        _credentials = new HeldCredentials(_settings.GetCredentials());
+        Connecting = RunAsync(LoadAsync);
+      }
     }
 
-    /// <summary>Signs the user in, and shows the error when that fails.</summary>
-    public async Task ConnectAsync() {
-      IsRefreshing = true;
-      IsConnected = false;
-      Error = null;
-      try {
-        _credentials = await SignInAsync(_cancel.Token);
-        IsConnected = true;
-      } catch (Exception error) {
-        ApplicationLog.WriteError(error);
-        Error = error;
-      } finally {
-        IsRefreshing = false;
-      }
+    /// <summary>Signs the user in and loads the connection.</summary>
+    public void Connect() {
+      Connecting = RunAsync(async cancellationToken => {
+        _credentials = new HeldCredentials(await SignInAsync(cancellationToken));
+        await LoadAsync(cancellationToken);
+      });
+    }
+
+    /// <summary>Opens the connection form.</summary>
+    public void EditConnection() {
+      IsRefreshTokenRefused = false;
+      IsLoaded = false;
     }
 
     /// <summary>Continues the sign-in with <see cref="SelectedSite"/>.</summary>
@@ -129,12 +150,19 @@ namespace DenisB.TagPlugins.Jira.Settings {
     }
 
     /// <inheritdoc />
-    public override Task<bool> BeforeOk() => Task.FromResult(IsConnected && !IsRefreshing);
+    public override Task<bool> BeforeOk() {
+      return Task.FromResult(
+          IsLoaded
+              && !IsRefreshing
+              && ImportFilter.CountError == null
+              && !ImportFilter.Projects.IsNothingChosen
+              && !ImportFilter.Statuses.IsNothingChosen);
+    }
 
     /// <inheritdoc />
     public override Task OnOk() {
       if (_credentials != null) {
-        Settings = _settings.WithCredentials(_credentials).ToStored();
+        Settings = ImportFilter.Apply(_settings).WithCredentials(_credentials.Get()).ToStored();
       }
       return Task.CompletedTask;
     }
@@ -147,11 +175,45 @@ namespace DenisB.TagPlugins.Jira.Settings {
       canceled.Dispose();
     }
 
+    private static bool IsRefusedRefreshToken(Exception error) {
+      return error is JiraApiException
+          && (error.Message.Contains("Unknown or invalid refresh token", StringComparison.Ordinal)
+              || error.Message.Contains("refresh_token is invalid", StringComparison.Ordinal));
+    }
+
+    /// <summary>Runs an action in the busy state, and shows the connection form with the error when it fails.</summary>
+    private async Task RunAsync(Func<CancellationToken, Task> action) {
+      CancellationToken cancellationToken = _cancel.Token;
+      IsRefreshing = true;
+      Error = null;
+      try {
+        await action(cancellationToken);
+        IsRefreshTokenRefused = false;
+        IsLoaded = true;
+      } catch (Exception error) {
+        ApplicationLog.WriteError(error);
+        IsLoaded = false;
+        IsRefreshTokenRefused = IsRefusedRefreshToken(error);
+        Error = cancellationToken.IsCancellationRequested ? new OperationCanceledException("Canceled by user") : error;
+      } finally {
+        IsRefreshing = false;
+      }
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken) {
+      JiraCredentials credentials = _credentials!.Get();
+      bool isSameAccount = credentials.CloudId == _settings.CloudId && credentials.AccountId == _settings.Username;
+      // The projects and the statuses of another site or account would match nothing.
+      JiraTagSourceSettings settings = isSameAccount
+          ? _settings
+          : _settings with { ProjectModelItems = null, IssueStatusesModelItems = null };
+      await ImportFilter.LoadAsync(
+          new JiraClient(_requestSender, _credentials), credentials.AccountId, settings, cancellationToken);
+    }
+
     private async Task<JiraCredentials> SignInAsync(CancellationToken cancellationToken) {
       UserGrant grant = await _signIn.AuthorizeAsync(cancellationToken);
-      JiraSite site = grant.Sites.Count > 1
-          ? await ChooseSiteAsync(grant.Sites)
-          : grant.Sites[0];
+      JiraSite site = grant.Sites.Count > 1 ? await ChooseSiteAsync(grant.Sites) : grant.Sites[0];
       return await _signIn.OpenSiteAsync(grant, site, cancellationToken);
     }
 
