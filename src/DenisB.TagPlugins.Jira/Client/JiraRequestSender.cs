@@ -29,7 +29,8 @@ namespace DenisB.TagPlugins.Jira.Client {
 
     /// <summary>
     /// Sends a request and returns the content of the answer. Throws a <see cref="JiraApiException"/> when the answer
-    /// reports an error, and a <see cref="NoAnswerException"/> when there is none.
+    /// reports an error, a <see cref="NoAnswerException"/> when there is none, and a
+    /// <see cref="SignInRequiredException"/> when the connection needs a new sign-in.
     /// </summary>
     /// <param name="source">The credentials of the connection.</param>
     /// <param name="method">The method.</param>
@@ -43,12 +44,13 @@ namespace DenisB.TagPlugins.Jira.Client {
         object? body,
         CancellationToken cancellationToken) {
       JiraCredentials credentials = source.Get();
+      _tokenRefresher.ThrowIfRefused(credentials);
       if (credentials.ExpiresAt < _timeProvider.GetUtcNow().UtcDateTime + _refreshAhead) {
-        credentials = await _tokenRefresher.RefreshAsync(source, cancellationToken).ConfigureAwait(false);
+        credentials = await _tokenRefresher.RefreshAsync(source, credentials, cancellationToken).ConfigureAwait(false);
       }
       Answer answer = await SendOnceAsync(credentials, method, path, body, cancellationToken).ConfigureAwait(false);
       if (answer.StatusCode == HttpStatusCode.Unauthorized) {
-        credentials = await _tokenRefresher.RefreshAsync(source, cancellationToken).ConfigureAwait(false);
+        credentials = await _tokenRefresher.RefreshAsync(source, credentials, cancellationToken).ConfigureAwait(false);
         answer = await SendOnceAsync(credentials, method, path, body, cancellationToken).ConfigureAwait(false);
       }
       return answer.GetContent();

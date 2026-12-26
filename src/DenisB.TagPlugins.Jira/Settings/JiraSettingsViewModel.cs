@@ -16,6 +16,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
   public class JiraSettingsViewModel : TagSourceSettingsViewModel {
     private readonly JiraSignIn _signIn;
     private readonly JiraClientFactory _clientFactory;
+    private readonly JiraConnections _connections;
     private readonly ILogger<JiraSettingsViewModel> _logger;
 
     private CancellationTokenSource _cancel = new();
@@ -31,10 +32,12 @@ namespace DenisB.TagPlugins.Jira.Settings {
     public JiraSettingsViewModel(
         JiraSignIn signIn,
         JiraClientFactory clientFactory,
+        JiraConnections connections,
         ImportFilterViewModel importFilter,
         ILogger<JiraSettingsViewModel> logger) {
       _signIn = signIn;
       _clientFactory = clientFactory;
+      _connections = connections;
       _logger = logger;
       ImportFilter = importFilter;
       ConnectCommand = new DelegateCommand(Connect) { CanExecute = true };
@@ -141,7 +144,10 @@ namespace DenisB.TagPlugins.Jira.Settings {
       Sites = [];
       EditConnection();
       if (_settings.IsCloud && !string.IsNullOrEmpty(_settings.Username)) {
-        _credentials = new HeldCredentials(_settings.GetCredentials());
+        // A stored connection keeps its tokens where an import or a push can refresh them while the window is open.
+        _credentials = _connections.Find(_settings) is JiraConnection connection
+            ? new StoredCredentials(_connections, connection.Id)
+            : new HeldCredentials(_settings.GetCredentials());
         Connecting = RunAsync(LoadAsync);
       }
     }
@@ -195,12 +201,6 @@ namespace DenisB.TagPlugins.Jira.Settings {
       canceled.Dispose();
     }
 
-    private static bool IsRefusedRefreshToken(Exception error) {
-      return error is JiraApiException
-          && (error.Message.Contains("Unknown or invalid refresh token", StringComparison.Ordinal)
-              || error.Message.Contains("refresh_token is invalid", StringComparison.Ordinal));
-    }
-
     /// <summary>Runs an action in the busy state, and shows the connection form with the error when it fails.</summary>
     private async Task RunAsync(Func<CancellationToken, Task> action) {
       CancellationToken cancellationToken = _cancel.Token;
@@ -211,9 +211,11 @@ namespace DenisB.TagPlugins.Jira.Settings {
         IsRefreshTokenRefused = false;
         IsLoaded = true;
       } catch (Exception error) {
-        _logger.LogError(error, "The connection to Jira failed.");
         IsLoaded = false;
-        IsRefreshTokenRefused = IsRefusedRefreshToken(error);
+        IsRefreshTokenRefused = error is SignInRequiredException;
+        if (!IsRefreshTokenRefused) {
+          _logger.LogError(error, "The connection to Jira failed.");
+        }
         Error = cancellationToken.IsCancellationRequested ? new OperationCanceledException("Canceled by user") : error;
       } finally {
         IsRefreshing = false;

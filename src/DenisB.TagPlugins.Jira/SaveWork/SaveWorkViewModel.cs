@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Client.Main.Views;
 using Finkit.ManicTime.Common;
@@ -166,7 +167,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       } catch (OperationCanceledException) when (cancel.IsCancellationRequested) {
         // The push had changed nothing yet.
       } catch (Exception error) {
-        _logger.LogError(error, "The push failed.");
+        if (error is not SignInRequiredException) {
+          _logger.LogError(error, "The push failed.");
+        }
         failure = error;
       }
       _cancel = null;

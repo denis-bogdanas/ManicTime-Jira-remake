@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 using Microsoft.Extensions.Logging;
@@ -68,7 +69,9 @@ namespace DenisB.TagPlugins.Jira {
         }
         return null;
       } catch (Exception error) {
-        _logger.LogError(error, "The import of the tasks failed.");
+        if (error is not SignInRequiredException) {
+          _logger.LogError(error, "The import of the tasks failed.");
+        }
         return error;
       }
     }

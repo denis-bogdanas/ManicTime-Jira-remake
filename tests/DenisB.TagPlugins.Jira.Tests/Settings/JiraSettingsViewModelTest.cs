@@ -24,6 +24,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       _viewModel = new JiraSettingsViewModel(
           _cloud.SignIn,
           _cloud.ClientFactory,
+          _cloud.Connections,
           new ImportFilterViewModel(_cloud.Log.CreateLogger<ImportFilterViewModel>()),
           _cloud.Log.CreateLogger<JiraSettingsViewModel>());
     }
@@ -178,6 +179,45 @@ namespace DenisB.TagPlugins.Jira.Tests.Settings {
       Assert.False(_viewModel.IsRefreshTokenRefused);
       Assert.False(_viewModel.ShowStartingTags);
       Assert.False(await _viewModel.BeforeOk());
+    }
+
+    [Fact]
+    [Case("T2.2-10")]
+    public async Task UsesTheStoredTokensAndLeavesThemOnOk() {
+      JiraTagSourceSettings settings = _stored with { ExpiresAt = CloudStub.Start.UtcDateTime.AddMinutes(20) };
+      JiraConnection connection = _cloud.Store.Add("Jira", settings);
+      _viewModel.Initialize(settings);
+      await _viewModel.Connecting;
+      Assert.Empty(_cloud.Http.RequestsTo(HttpMethod.Post, "/oauth/token"));
+
+      // An import refreshes the token while the window is open.
+      _cloud.Clock.Advance(TimeSpan.FromMinutes(20));
+      await _cloud.ClientFactory.Create(connection.Id).GetMyselfAsync(TestContext.Current.CancellationToken);
+      _filter.IsAssignedToMe = false;
+      await _filter.Counting;
+
+      Assert.Equal(
+          "Bearer new-access", _cloud.Http.RequestsTo(HttpMethod.Post, _countPath)[^1].Headers["Authorization"]);
+      Assert.Single(_cloud.Http.RequestsTo(HttpMethod.Post, "/oauth/token"));
+      Assert.False(_viewModel.IsRefreshTokenRefused);
+      JiraCredentials stored = _cloud.Connections.Get(connection.Id).Settings.GetCredentials();
+      Assert.Equal(("new-access", "new-refresh"), (stored.AccessToken, stored.RefreshToken));
+      Assert.Equal(stored, (await ConfirmAsync()).GetCredentials());
+    }
+
+    [Fact]
+    [Case("T2.2-10")]
+    public async Task StoresTheTokensOfASignInOnlyOnOk() {
+      JiraConnection connection = _cloud.Store.Add("Jira", _stored);
+      _viewModel.Initialize(_stored);
+      await _viewModel.Connecting;
+      _viewModel.EditConnection();
+      _viewModel.Connect();
+      await _cloud.Browser.ApproveAsync();
+      await _viewModel.Connecting;
+
+      Assert.Equal(_stored.AccessToken, _cloud.Connections.Get(connection.Id).Settings.AccessToken);
+      Assert.Equal("new-access", (await ConfirmAsync()).AccessToken);
     }
 
     [Theory]

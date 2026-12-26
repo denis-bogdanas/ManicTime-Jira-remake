@@ -19,7 +19,6 @@ namespace DenisB.TagPlugins.Jira.Settings {
       _store = store;
     }
 
-
     /// <summary>Returns all connections.</summary>
     public IReadOnlyList<JiraConnection> GetAll() => _store.GetConnections();
 
@@ -27,6 +26,18 @@ namespace DenisB.TagPlugins.Jira.Settings {
     public JiraConnection Get(int id) {
       return _store.GetConnections().FirstOrDefault(connection => connection.Id == id)
           ?? throw new InvalidOperationException($"The Jira connection {id} does not exist any more.");
+    }
+
+    /// <summary>
+    /// Returns the connection whose settings ManicTime shows in the settings window, or null for a new one. ManicTime
+    /// does not name it. Its tokens may have changed since ManicTime read the settings, but not its site and account.
+    /// </summary>
+    public JiraConnection? Find(JiraTagSourceSettings settings) {
+      return _store.GetConnections()
+          .Where(connection => connection.Settings.CloudId == settings.CloudId
+              && connection.Settings.Username == settings.Username)
+          .OrderByDescending(connection => connection.Settings.AccessToken == settings.AccessToken)
+          .FirstOrDefault();
     }
 
     /// <summary>

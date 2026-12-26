@@ -15,8 +15,11 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     public JiraCredentials Get() => _connections.Get(_connectionId).Settings.GetCredentials();
 
     /// <inheritdoc />
-    public void Save(JiraCredentials credentials) {
-      _connections.Update(_connectionId, settings => settings.WithCredentials(credentials));
+    public JiraCredentials Replace(JiraCredentials old, JiraCredentials credentials) {
+      return _connections.Update(
+          _connectionId,
+          settings => settings.AccessToken == old.AccessToken ? settings.WithCredentials(credentials) : settings)
+          .GetCredentials();
     }
   }
 }

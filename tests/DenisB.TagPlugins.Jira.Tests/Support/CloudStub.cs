@@ -31,10 +31,11 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
       var httpSender = new LoggedHttpSender(_httpSender, ActivityLog);
       App = new OAuthApp("client", "secret", [HttpStub.FindFreePort(), HttpStub.FindFreePort()]);
       AccountClient = new AccountClient(App, Http.Endpoints, httpSender);
+      TokenRefresher = new TokenRefresher(AccountClient, Clock, Log.CreateLogger<TokenRefresher>());
       SignIn = new JiraSignIn(
           App, Http.Endpoints, Browser, AccountClient, Clock);
       RequestSender = new JiraRequestSender(
-          Http.Endpoints, httpSender, new TokenRefresher(AccountClient, SignIn, Clock), Clock);
+          Http.Endpoints, httpSender, TokenRefresher, Clock);
       ClientFactory = new JiraClientFactory(RequestSender, Connections, ActivityLog, Log.CreateLogger<JiraClient>());
 
       Http.On(HttpMethod.Post, "/oauth/token")
@@ -74,6 +75,9 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     /// <summary>The requests of a sign-in.</summary>
     public AccountClient AccountClient { get; }
+
+    /// <summary>The token refresh.</summary>
+    public TokenRefresher TokenRefresher { get; }
 
     /// <summary>The sign-in.</summary>
     public JiraSignIn SignIn { get; }

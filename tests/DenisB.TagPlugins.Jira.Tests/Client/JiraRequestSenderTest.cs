@@ -113,34 +113,6 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
     }
 
     [Fact]
-    public async Task SignsInWhenTheAuthorizationHasExpired() {
-      _cloud.Http.On(HttpMethod.Post, "/oauth/token")
-          .Reply(403, """{"error":"authorization_expired"}""")
-          .Reply(200, """{"access_token":"signed-in","refresh_token":"new-refresh","expires_in":3600}""");
-      _cloud.Clock.Advance(TimeSpan.FromHours(1));
-
-      Task<string> answer = SendAsync();
-      await _cloud.Browser.ApproveAsync();
-      await answer;
-
-      Assert.Equal("signed-in", _stored.AccessToken);
-      Assert.Equal("Bearer signed-in", _cloud.Http.Requests[^1].Headers["Authorization"]);
-    }
-
-    [Fact]
-    public async Task SignsInWhenNoRefreshTokenIsStored() {
-      _cloud.Connections.Update(_connection.Id, settings => settings with { RefreshToken = null });
-      _cloud.Clock.Advance(TimeSpan.FromHours(1));
-
-      Task<string> answer = SendAsync();
-      await _cloud.Browser.ApproveAsync();
-      await answer;
-
-      Assert.Equal("authorization_code", (string?)_cloud.Http.Requests[0].Json["grant_type"]);
-      Assert.Equal("new-access", _stored.AccessToken);
-    }
-
-    [Fact]
     [Case("T2.2-5")]
     public async Task ReportsTheStatusAndTheBodyOfAFailedRequest() {
       _cloud.Http.On(HttpMethod.Get, _path).Reply(500, """{"errorMessages":["broken"]}""");

@@ -42,6 +42,8 @@ namespace DenisB.TagPlugins.Jira {
       ["SeveralTasks"] = "The tag names more than one task. Leave only one of them in the tag, and save again. The "
           + "worklogs that the tasks have in Jira stay as they are.",
       ["Skip"] = "Skip",
+      ["SignInRequired"] = "The connection to Jira needs a new sign-in. Open the settings of the connection and "
+          + "connect again.",
       ["Task"] = "Task",
       ["TaskNotReturned"] = "Jira did not return the task. Either it does not exist, or you may not see it or log work "
           + "on it. The worklogs that it has in Jira stay as they are.",

@@ -1,58 +1,109 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.OAuth {
-  /// <summary>Gets a new access token with the refresh token, or with a new sign-in when that is not possible.</summary>
+  /// <summary>
+  /// Gets a new access token with the refresh token. Atlassian replaces the refresh token with each refresh, so requests
+  /// that need a refresh at the same time share one. A refresh never signs the user in. After a refusal the plugin keeps
+  /// the tokens and remembers the refusal until the user signs in again, which brings a new refresh token.
+  /// </summary>
   public class TokenRefresher {
     private readonly AccountClient _accountClient;
-    private readonly JiraSignIn _signIn;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<TokenRefresher> _logger;
 
-    public TokenRefresher(AccountClient accountClient, JiraSignIn signIn, TimeProvider timeProvider) {
+    private readonly Lock _lock = new();
+
+    /// <summary>The running refreshes by refresh token.</summary>
+    private readonly Dictionary<string, Task<JiraCredentials>> _running = [];
+
+    /// <summary>The refresh tokens that Atlassian has refused, and the access tokens that came without one.</summary>
+    private readonly HashSet<string> _refused = [];
+
+    public TokenRefresher(AccountClient accountClient, TimeProvider timeProvider, ILogger<TokenRefresher> logger) {
       _accountClient = accountClient;
-      _signIn = signIn;
       _timeProvider = timeProvider;
+      _logger = logger;
     }
 
-    /// <summary>Replaces the credentials of a connection by new ones and returns them.</summary>
-    public async Task<JiraCredentials> RefreshAsync(ICredentialSource source, CancellationToken cancellationToken) {
-      JiraCredentials credentials = await GetNewAsync(source.Get(), cancellationToken).ConfigureAwait(false);
-      source.Save(credentials);
-      return credentials;
-    }
-
-    private async Task<JiraCredentials> GetNewAsync(JiraCredentials old, CancellationToken cancellationToken) {
-      if (old.RefreshToken == null) {
-        return await SignInAsync(old, cancellationToken).ConfigureAwait(false);
+    /// <summary>Throws a <see cref="SignInRequiredException"/> when the credentials need a new sign-in.</summary>
+    public void ThrowIfRefused(JiraCredentials credentials) {
+      lock (_lock) {
+        if (_refused.Contains(GetKey(credentials))) {
+          throw new SignInRequiredException();
+        }
       }
-      TokenAnswer tokens;
+    }
+
+    /// <summary>
+    /// Returns new credentials in the place of <paramref name="used"/> and saves them. Credentials that have been
+    /// replaced in the meantime need no refresh. Throws a <see cref="SignInRequiredException"/> after a refusal.
+    /// </summary>
+    /// <param name="source">The credentials of the connection.</param>
+    /// <param name="used">The credentials that are no longer good.</param>
+    /// <param name="cancellationToken">Stops the wait. The refresh goes on, so that its tokens are not lost.</param>
+    public Task<JiraCredentials> RefreshAsync(
+        ICredentialSource source, JiraCredentials used, CancellationToken cancellationToken) {
+      lock (_lock) {
+        JiraCredentials current = source.Get();
+        if (current.AccessToken != used.AccessToken) {
+          return Task.FromResult(current);
+        }
+        ThrowIfRefused(current);
+        string key = GetKey(current);
+        if (!_running.TryGetValue(key, out Task<JiraCredentials>? refresh)) {
+          refresh = Task.Run(() => RunAsync(source, current, key), CancellationToken.None);
+          _running.Add(key, refresh);
+        }
+        return refresh.WaitAsync(cancellationToken);
+      }
+    }
+
+    private static string GetKey(JiraCredentials credentials) => credentials.RefreshToken ?? credentials.AccessToken;
+
+    /// <summary>
+    /// Tells whether an answer of the token endpoint is final. Any other error may be gone at the next attempt.
+    /// </summary>
+    private static bool IsRefusal(HttpStatusCode status) {
+      return (int)status is >= 400 and <= 499
+          && status is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests);
+    }
+
+    private async Task<JiraCredentials> RunAsync(ICredentialSource source, JiraCredentials old, string key) {
       try {
-        tokens = await _accountClient.RefreshAsync(old.RefreshToken, cancellationToken).ConfigureAwait(false);
-      } catch (JiraApiException error) when (error.Message.Contains("authorization_expired")) {
-        return await SignInAsync(old, cancellationToken).ConfigureAwait(false);
+        if (old.RefreshToken == null) {
+          throw Refuse(key, null);
+        }
+        TokenAnswer tokens = await _accountClient.RefreshAsync(old.RefreshToken, CancellationToken.None)
+            .ConfigureAwait(false);
+        return source.Replace(
+            old,
+            old with {
+              AccessToken = tokens.AccessToken,
+              RefreshToken = tokens.RefreshToken ?? old.RefreshToken,
+              ExpiresAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(tokens.ExpiresIn),
+            });
+      } catch (JiraApiException error) when (IsRefusal(error.StatusCode)) {
+        throw Refuse(key, error);
+      } finally {
+        lock (_lock) {
+          _running.Remove(key);
+        }
       }
-      DateTime expiresAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(tokens.ExpiresIn);
-      IReadOnlyList<JiraSite> sites = await _accountClient.GetSitesAsync(tokens.AccessToken, cancellationToken)
-          .ConfigureAwait(false);
-      string accountId = await _accountClient.GetAccountIdAsync(tokens.AccessToken, sites[0].Id, cancellationToken)
-          .ConfigureAwait(false);
-      return new JiraCredentials(
-          sites[0].Id,
-          sites[0].Url,
-          accountId,
-          tokens.AccessToken,
-          tokens.RefreshToken ?? old.RefreshToken,
-          expiresAt);
     }
 
-    private async Task<JiraCredentials> SignInAsync(JiraCredentials old, CancellationToken cancellationToken) {
-      UserGrant grant = await _signIn.AuthorizeAsync(cancellationToken).ConfigureAwait(false);
-      JiraSite site = grant.Sites.FirstOrDefault(site => site.Id == old.CloudId, grant.Sites[0]);
-      return await _signIn.OpenSiteAsync(grant, site, cancellationToken).ConfigureAwait(false);
+    private SignInRequiredException Refuse(string key, JiraApiException? error) {
+      var refusal = new SignInRequiredException();
+      lock (_lock) {
+        _refused.Add(key);
+      }
+      _logger.LogError(error, "{Message}", refusal.Message);
+      return refusal;
     }
   }
 }

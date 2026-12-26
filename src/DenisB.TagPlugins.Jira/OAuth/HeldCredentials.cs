@@ -11,6 +11,6 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     public JiraCredentials Get() => _credentials;
 
     /// <inheritdoc />
-    public void Save(JiraCredentials credentials) => _credentials = credentials;
+    public JiraCredentials Replace(JiraCredentials old, JiraCredentials credentials) => _credentials = credentials;
   }
 }
