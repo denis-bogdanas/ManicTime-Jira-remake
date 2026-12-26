@@ -7,8 +7,8 @@ using DenisB.TagPlugins.Jira.Settings;
 namespace DenisB.TagPlugins.Jira.Tests.Support {
   /// <summary>
   /// A stub in the place of Atlassian and of the browser, with the services of the plugin that talk to it. The stub knows
-  /// one user with one site, and it answers the sign-in, the refresh of a token and the requests of the settings window. The site has three
-  /// projects. The user may not browse the project HID.
+  /// one user with one site, and it answers the sign-in, the refresh of a token and the requests of the
+  /// settings window. The site has three projects. The user may not browse the project HID.
   /// </summary>
   public sealed class CloudStub : IDisposable {
     /// <summary>The path of the REST API of the site.</summary>

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Threading;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 
@@ -7,9 +9,12 @@ namespace DenisB.TagPlugins.Jira {
   /// the settings and when the user refreshes the tags.
   /// </summary>
   public class JiraTagSourceInstance : BasicTagSourceInstance {
+    private readonly TaskImport _taskImport;
+
     private volatile JiraTagSourceSettings _settings;
 
-    public JiraTagSourceInstance(JiraTagSourceSettings settings) {
+    public JiraTagSourceInstance(TaskImport taskImport, JiraTagSourceSettings settings) {
+      _taskImport = taskImport;
       _settings = settings;
     }
 
@@ -20,7 +25,13 @@ namespace DenisB.TagPlugins.Jira {
 
     /// <inheritdoc />
     protected override void Update() {
-      TagSourceCache.Update(InstanceId, [], null, persist: true, defaultIsAllowed: false);
+      JiraTagSourceSettings settings = _settings;
+      if (!TaskImport.CanLoad(settings)) {
+        return;
+      }
+      IReadOnlyList<TagSourceItem> items =
+          _taskImport.LoadAsync(InstanceId, settings, CancellationToken.None).GetAwaiter().GetResult();
+      TagSourceCache.Update(InstanceId, items, null, persist: true, defaultIsAllowed: false);
     }
   }
 }
