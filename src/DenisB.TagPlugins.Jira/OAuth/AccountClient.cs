@@ -32,6 +32,18 @@ namespace DenisB.TagPlugins.Jira.OAuth {
           cancellationToken);
     }
 
+    /// <summary>Gets new tokens with a refresh token.</summary>
+    public Task<TokenAnswer> RefreshAsync(string refreshToken, CancellationToken cancellationToken) {
+      return RequestTokensAsync(
+          new {
+            grant_type = "refresh_token",
+            client_id = _app.ClientId,
+            client_secret = _app.ClientSecret,
+            refresh_token = refreshToken,
+          },
+          cancellationToken);
+    }
+
     /// <summary>Returns the Jira sites that an access token reaches.</summary>
     public async Task<IReadOnlyList<JiraSite>> GetSitesAsync(string accessToken, CancellationToken cancellationToken) {
       string answer = await GetAsync("/oauth/token/accessible-resources", accessToken, cancellationToken)
@@ -62,8 +74,7 @@ namespace DenisB.TagPlugins.Jira.OAuth {
 
     private async Task<string> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
       using HttpResponseMessage response = await _sender.SendAsync(request, cancellationToken).ConfigureAwait(false);
-      string content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-      return response.IsSuccessStatusCode ? content : throw new JiraApiException(response.StatusCode, content);
+      return await Answer.ReadAsync(response, cancellationToken).ConfigureAwait(false);
     }
   }
 }

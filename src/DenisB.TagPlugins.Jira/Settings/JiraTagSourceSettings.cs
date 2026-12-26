@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.SaveWork;
 using Finkit.ManicTime.Common.TagSources;
 using Finkit.ManicTime.Shared.TimeSheet;
@@ -71,6 +72,22 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <summary>Whether the connection leads to Jira Cloud.</summary>
     [JsonIgnore]
     public bool IsCloud => CloudId != null;
+
+    /// <summary>Returns the credentials of a connection to Jira Cloud.</summary>
+    public JiraCredentials GetCredentials() {
+      return new JiraCredentials(CloudId ?? "", Username ?? "", AccessToken ?? "", RefreshToken, ExpiresAt);
+    }
+
+    /// <summary>Returns the settings with other credentials.</summary>
+    public JiraTagSourceSettings WithCredentials(JiraCredentials credentials) {
+      return this with {
+        CloudId = credentials.CloudId,
+        Username = credentials.AccountId,
+        AccessToken = credentials.AccessToken,
+        RefreshToken = credentials.RefreshToken,
+        ExpiresAt = credentials.ExpiresAt,
+      };
+    }
 
     /// <summary>Returns the settings as the plugin stores them: a Cloud connection keeps no URL and no password.</summary>
     public JiraTagSourceSettings ToStored() {

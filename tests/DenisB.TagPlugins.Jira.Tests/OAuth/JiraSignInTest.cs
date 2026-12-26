@@ -11,53 +11,27 @@ using DenisB.TagPlugins.Jira.Tests.Support;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.OAuth {
-  /// <summary>Tests of the sign-in, with a stub in the place of Atlassian and of the browser.</summary>
+  /// <summary>Tests of the sign-in.</summary>
   public sealed class JiraSignInTest : IDisposable {
-    private static readonly DateTimeOffset _now = new(2026, 1, 5, 9, 0, 0, TimeSpan.Zero);
-
-    private readonly HttpStub _stub = new();
-    private readonly TestHttpSender _sender = new();
-    private readonly TestBrowser _browser = new();
-    private readonly TestTimeProvider _clock = new(_now);
-    private readonly OAuthApp _app = new("client", "secret", [HttpStub.FindFreePort()]);
+    private readonly CloudStub _cloud = new();
     private readonly CancellationTokenSource _cancel = new();
-    private readonly JiraSignIn _signIn;
 
-    public JiraSignInTest() {
-      _signIn = new JiraSignIn(
-          _app,
-          _stub.Endpoints,
-          _browser,
-          new CallbackListener(_app, _clock),
-          new AccountClient(_app, _stub.Endpoints, _sender),
-          _clock);
-      _stub.On(HttpMethod.Post, "/oauth/token")
-          .Reply(
-            200,
-            """{"access_token":"access","refresh_token":"refresh","expires_in":3600,"token_type":"Bearer"}""");
-      _stub.On(HttpMethod.Get, "/oauth/token/accessible-resources")
-          .Reply(200, """[{"id":"cloud-1","name":"One","url":"https://one.example.com","scopes":[]}]""");
-      _stub.On(HttpMethod.Get, "/ex/jira/cloud-1/rest/api/2/myself").Reply(200, """{"accountId":"account-1"}""");
-    }
-
-    private string _redirectUri => $"http://localhost:{_app.CallbackPorts[0]}/jiracallback/";
+    private string _redirectUri => $"http://localhost:{_cloud.App.CallbackPorts[0]}/jiracallback/";
 
     public void Dispose() {
       _cancel.Dispose();
-      _browser.Dispose();
-      _sender.Dispose();
-      _stub.Dispose();
+      _cloud.Dispose();
     }
 
     [Fact]
     [Case("T2.1-1")]
     public async Task ExchangesTheCodeAndReturnsTheCredentials() {
-      Task<JiraCredentials> signIn = _signIn.SignInAsync(_cancel.Token);
-      NameValueCollection authorize = await _browser.GetParametersAsync();
-      using HttpResponseMessage page = await _browser.OpenCallbackAsync("code=the-code");
+      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      NameValueCollection authorize = await _cloud.Browser.GetParametersAsync();
+      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("code=the-code");
       JiraCredentials credentials = await signIn;
 
-      Assert.StartsWith(_stub.Url + "/authorize?", await _browser.OpenedUrl);
+      Assert.StartsWith(_cloud.Http.Url + "/authorize?", await _cloud.Browser.OpenedUrl);
       Assert.Equal("api.atlassian.com", authorize["audience"]);
       Assert.Equal("client", authorize["client_id"]);
       Assert.Equal("read:jira-user read:jira-work write:jira-work offline_access", authorize["scope"]);
@@ -71,27 +45,29 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
           await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
       Assert.Equal(
-          new JiraCredentials("cloud-1", "account-1", "access", "refresh", _now.UtcDateTime.AddHours(1)), credentials);
+          new JiraCredentials(
+              "cloud-1", "account-1", "new-access", "new-refresh", CloudStub.Start.UtcDateTime.AddHours(1)),
+          credentials);
       Assert.Equal(
           ["POST /oauth/token", "GET /oauth/token/accessible-resources", "GET /ex/jira/cloud-1/rest/api/2/myself"],
-          Array.ConvertAll([.. _stub.Requests], request => request.ToString()));
-      JsonNode body = _stub.Requests[0].Json;
+          Array.ConvertAll([.. _cloud.Http.Requests], request => request.ToString()));
+      JsonNode body = _cloud.Http.Requests[0].Json;
       Assert.Equal("authorization_code", (string?)body["grant_type"]);
       Assert.Equal("client", (string?)body["client_id"]);
       Assert.Equal("secret", (string?)body["client_secret"]);
       Assert.Equal("the-code", (string?)body["code"]);
-      Assert.Equal("Bearer access", _stub.Requests[1].Headers["Authorization"]);
-      Assert.Equal("Bearer access", _stub.Requests[2].Headers["Authorization"]);
+      Assert.Equal("Bearer new-access", _cloud.Http.Requests[1].Headers["Authorization"]);
+      Assert.Equal("Bearer new-access", _cloud.Http.Requests[2].Headers["Authorization"]);
     }
 
     [Fact]
     [Case("T2.1-2")]
     public async Task FailsAfterTwoMinutesWithoutACallback() {
-      Task<JiraCredentials> signIn = _signIn.SignInAsync(_cancel.Token);
-      await _browser.OpenedUrl;
-      _clock.Advance(TimeSpan.FromSeconds(119));
+      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      await _cloud.Browser.OpenedUrl;
+      _cloud.Clock.Advance(TimeSpan.FromSeconds(119));
       Assert.False(signIn.IsCompleted);
-      _clock.Advance(TimeSpan.FromSeconds(1));
+      _cloud.Clock.Advance(TimeSpan.FromSeconds(1));
 
       var error = await Assert.ThrowsAsync<TimeoutException>(() => signIn);
       Assert.Equal("Jira Authentication Listener did not receive a response in given time", error.Message);
@@ -101,8 +77,8 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     [Fact]
     [Case("T2.1-3")]
     public async Task StopsWhenTheUserCancels() {
-      Task<JiraCredentials> signIn = _signIn.SignInAsync(_cancel.Token);
-      await _browser.OpenedUrl;
+      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      await _cloud.Browser.OpenedUrl;
       await _cancel.CancelAsync();
 
       var error = await Assert.ThrowsAsync<OperationCanceledException>(() => signIn);
@@ -113,9 +89,9 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     [Fact]
     [Case("T2.1-4")]
     public async Task AnswersACallbackWithAnErrorWith404() {
-      _stub.On(HttpMethod.Post, "/oauth/token").Reply(400, """{"error":"invalid_request"}""");
-      Task<JiraCredentials> signIn = _signIn.SignInAsync(_cancel.Token);
-      using HttpResponseMessage page = await _browser.OpenCallbackAsync("error=access_denied");
+      _cloud.Http.On(HttpMethod.Post, "/oauth/token").Reply(400, """{"error":"invalid_request"}""");
+      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("error=access_denied");
 
       Assert.Equal(HttpStatusCode.NotFound, page.StatusCode);
       Assert.Contains(

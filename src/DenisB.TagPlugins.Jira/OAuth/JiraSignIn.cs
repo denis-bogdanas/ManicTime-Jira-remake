@@ -47,7 +47,7 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       string cloudId = sites[0].Id;
       string accountId = await _accountClient.GetAccountIdAsync(tokens.AccessToken, cloudId, cancellationToken)
           .ConfigureAwait(false);
-      return new JiraCredentials(cloudId, accountId, tokens.AccessToken, tokens.RefreshToken!, expiresAt);
+      return new JiraCredentials(cloudId, accountId, tokens.AccessToken, tokens.RefreshToken, expiresAt);
     }
 
     private string CreateAuthorizeUrl(string redirectUri) {

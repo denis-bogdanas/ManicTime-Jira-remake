@@ -94,13 +94,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <inheritdoc />
     public override Task OnOk() {
       if (_credentials != null) {
-        Settings = (_settings with {
-          AccessToken = _credentials.AccessToken,
-          RefreshToken = _credentials.RefreshToken,
-          ExpiresAt = _credentials.ExpiresAt,
-          CloudId = _credentials.CloudId,
-          Username = _credentials.AccountId,
-        }).ToStored();
+        Settings = _settings.WithCredentials(_credentials).ToStored();
       }
       return Task.CompletedTask;
     }

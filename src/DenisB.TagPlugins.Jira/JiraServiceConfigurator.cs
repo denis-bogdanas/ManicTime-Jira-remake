@@ -19,6 +19,8 @@ namespace DenisB.TagPlugins.Jira {
       services.AddSingleton<CallbackListener>();
       services.AddSingleton<AccountClient>();
       services.AddSingleton<JiraSignIn>();
+      services.AddSingleton<TokenRefresher>();
+      services.AddSingleton<JiraRequestSender>();
       services.AddSingleton<ITagSource, JiraTagSource>();
       services.AddTransient<ITagSourceSettingsViewModel, JiraSettingsViewModel>();
     }
