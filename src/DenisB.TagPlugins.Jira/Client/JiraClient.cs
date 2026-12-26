@@ -5,10 +5,13 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.OAuth;
+using Finkit.ManicTime.Shared.Logging;
 
 namespace DenisB.TagPlugins.Jira.Client {
   /// <summary>The Jira REST calls of the plugin, for one connection.</summary>
   public class JiraClient {
+    private const string _browseProjects = "BROWSE_PROJECTS";
+
     private readonly JiraRequestSender _sender;
     private readonly ICredentialSource _credentials;
 
@@ -20,6 +23,39 @@ namespace DenisB.TagPlugins.Jira.Client {
     /// <summary>Returns the user of the connection.</summary>
     public Task<JiraUser> GetMyselfAsync(CancellationToken cancellationToken) {
       return GetAsync<JiraUser>("/rest/api/2/myself", cancellationToken);
+    }
+
+    /// <summary>Returns the projects of the site.</summary>
+    public async Task<IReadOnlyList<JiraProject>> GetProjectsAsync(CancellationToken cancellationToken) {
+      return await GetAsync<JiraProject[]>("/rest/api/2/project", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Returns the issue statuses of the site.</summary>
+    public async Task<IReadOnlyList<JiraStatus>> GetStatusesAsync(CancellationToken cancellationToken) {
+      return await GetAsync<JiraStatus[]>("/rest/api/2/status", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tells whether the user may browse a project. A check that Jira refuses counts as a missing permission.
+    /// </summary>
+    public async Task<bool> CanBrowseAsync(string projectKey, CancellationToken cancellationToken) {
+      string path = $"/rest/api/2/mypermissions?projectKey={Uri.EscapeDataString(projectKey)}"
+          + $"&permissions={_browseProjects}";
+      try {
+        JiraPermissions answer = await GetAsync<JiraPermissions>(path, cancellationToken).ConfigureAwait(false);
+        return answer.Permissions.TryGetValue(_browseProjects, out JiraPermission? permission)
+            && permission.HavePermission;
+      } catch (JiraApiException error) {
+        ApplicationLog.WriteError(error);
+        return false;
+      }
+    }
+
+    /// <summary>Returns the number of issues that a query finds.</summary>
+    public async Task<int> CountIssuesAsync(string query, CancellationToken cancellationToken) {
+      JiraIssueCount answer = await PostAsync<JiraIssueCount>(
+          "/rest/api/3/search/approximate-count", new { Jql = query }, cancellationToken).ConfigureAwait(false);
+      return answer.Count;
     }
 
     /// <summary>Returns the worklogs of an issue. An issue that does not exist has none.</summary>
@@ -51,6 +87,12 @@ namespace DenisB.TagPlugins.Jira.Client {
 
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken) {
       string answer = await _sender.SendAsync(_credentials, HttpMethod.Get, path, body: null, cancellationToken)
+          .ConfigureAwait(false);
+      return JsonText.Read<T>(answer);
+    }
+
+    private async Task<T> PostAsync<T>(string path, object body, CancellationToken cancellationToken) {
+      string answer = await _sender.SendAsync(_credentials, HttpMethod.Post, path, body, cancellationToken)
           .ConfigureAwait(false);
       return JsonText.Read<T>(answer);
     }
