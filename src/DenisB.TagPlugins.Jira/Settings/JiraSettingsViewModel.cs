@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.OAuth;
@@ -16,15 +17,46 @@ namespace DenisB.TagPlugins.Jira.Settings {
     private Exception? _error;
     private bool _isConnected;
     private bool _isRefreshTokenRefused;
+    private IReadOnlyList<JiraSite> _sites = [];
+    private JiraSite? _selectedSite;
+    private TaskCompletionSource<JiraSite>? _siteChoice;
 
     public JiraSettingsViewModel(JiraSignIn signIn) {
       _signIn = signIn;
       ConnectCommand = new DelegateCommand(async () => await ConnectAsync()) { CanExecute = true };
+      UseSiteCommand = new DelegateCommand(UseSite);
       ShowCancelLongRunningTaskButton = true;
     }
 
     /// <summary>Starts the sign-in.</summary>
     public DelegateCommand ConnectCommand { get; }
+
+    /// <summary>Continues the sign-in with the selected site.</summary>
+    public DelegateCommand UseSiteCommand { get; }
+
+    /// <summary>The sites among which the user has to choose. The list is empty when there is no choice.</summary>
+    public IReadOnlyList<JiraSite> Sites {
+      get => _sites;
+      private set {
+        _sites = value;
+        OnPropertyChanged(nameof(Sites));
+        OnPropertyChanged(nameof(IsChoosingSite));
+        ConnectCommand.CanExecute = !IsChoosingSite;
+      }
+    }
+
+    /// <summary>Whether the window waits for the choice of a site.</summary>
+    public bool IsChoosingSite => Sites.Count > 0;
+
+    /// <summary>The site that the user has selected in the list, or null.</summary>
+    public JiraSite? SelectedSite {
+      get => _selectedSite;
+      set {
+        _selectedSite = value;
+        OnPropertyChanged(nameof(SelectedSite));
+        UseSiteCommand.CanExecute = value != null;
+      }
+    }
 
     /// <summary>The error of the last attempt to connect, or null.</summary>
     public Exception? Error {
@@ -70,6 +102,7 @@ namespace DenisB.TagPlugins.Jira.Settings {
       Error = null;
       IsConnected = _settings.IsCloud;
       IsRefreshTokenRefused = false;
+      Sites = [];
     }
 
     /// <summary>Signs the user in, and shows the error when that fails.</summary>
@@ -78,13 +111,20 @@ namespace DenisB.TagPlugins.Jira.Settings {
       IsConnected = false;
       Error = null;
       try {
-        _credentials = await _signIn.SignInAsync(_cancel.Token);
+        _credentials = await SignInAsync(_cancel.Token);
         IsConnected = true;
       } catch (Exception error) {
         ApplicationLog.WriteError(error);
         Error = error;
       } finally {
         IsRefreshing = false;
+      }
+    }
+
+    /// <summary>Continues the sign-in with <see cref="SelectedSite"/>.</summary>
+    public void UseSite() {
+      if (SelectedSite != null) {
+        _siteChoice?.TrySetResult(SelectedSite);
       }
     }
 
@@ -105,6 +145,26 @@ namespace DenisB.TagPlugins.Jira.Settings {
       _cancel = new CancellationTokenSource();
       canceled.Cancel();
       canceled.Dispose();
+    }
+
+    private async Task<JiraCredentials> SignInAsync(CancellationToken cancellationToken) {
+      UserGrant grant = await _signIn.AuthorizeAsync(cancellationToken);
+      JiraSite site = grant.Sites.Count > 1
+          ? await ChooseSiteAsync(grant.Sites)
+          : grant.Sites[0];
+      return await _signIn.OpenSiteAsync(grant, site, cancellationToken);
+    }
+
+    /// <summary>Shows the sites. The user can operate the window until one is chosen.</summary>
+    private async Task<JiraSite> ChooseSiteAsync(IReadOnlyList<JiraSite> sites) {
+      _siteChoice = new TaskCompletionSource<JiraSite>();
+      SelectedSite = null;
+      Sites = sites;
+      IsRefreshing = false;
+      JiraSite site = await _siteChoice.Task;
+      Sites = [];
+      IsRefreshing = true;
+      return site;
     }
   }
 }

@@ -23,6 +23,13 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
       return HttpUtility.ParseQueryString(new Uri(await OpenedUrl).Query);
     }
 
+    /// <summary>Opens the callback URL with a code, as a browser does after the user has approved the plugin.</summary>
+    public async Task ApproveAsync(string code = "the-code") {
+      string state = (await GetParametersAsync())["state"]!;
+      using HttpResponseMessage page = await OpenCallbackAsync($"code={code}&state={state}");
+      page.EnsureSuccessStatusCode();
+    }
+
     /// <summary>Opens the callback URL with a query string, as a browser does after the consent page.</summary>
     public async Task<HttpResponseMessage> OpenCallbackAsync(string query) {
       string redirectUri = (await GetParametersAsync())["redirect_uri"]!;

@@ -119,7 +119,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
       _cloud.Clock.Advance(TimeSpan.FromHours(1));
 
       Task<string> answer = SendAsync();
-      (await _cloud.Browser.OpenCallbackAsync("code=the-code")).Dispose();
+      await _cloud.Browser.ApproveAsync();
       await answer;
 
       Assert.Equal("signed-in", _stored.AccessToken);
@@ -132,7 +132,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
       _cloud.Clock.Advance(TimeSpan.FromHours(1));
 
       Task<string> answer = SendAsync();
-      (await _cloud.Browser.OpenCallbackAsync("code=the-code")).Dispose();
+      await _cloud.Browser.ApproveAsync();
       await answer;
 
       Assert.Equal("authorization_code", (string?)_cloud.Http.Requests[0].Json["grant_type"]);

@@ -1,7 +1,10 @@
 using System;
+using System.Buffers.Text;
 using System.Collections.Specialized;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,10 +29,13 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     [Fact]
     [Case("T2.1-1")]
     public async Task ExchangesTheCodeAndReturnsTheCredentials() {
-      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
       NameValueCollection authorize = await _cloud.Browser.GetParametersAsync();
-      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("code=the-code");
-      JiraCredentials credentials = await signIn;
+      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync(
+          "code=the-code&state=" + authorize["state"]);
+      UserGrant grant = await signIn;
+      JiraCredentials credentials = await _cloud.SignIn.OpenSiteAsync(
+          grant, Assert.Single(grant.Sites), _cancel.Token);
 
       Assert.StartsWith(_cloud.Http.Url + "/authorize?", await _cloud.Browser.OpenedUrl);
       Assert.Equal("api.atlassian.com", authorize["audience"]);
@@ -61,9 +67,50 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     }
 
     [Fact]
+    [Case("T2.1-5")]
+    public async Task ProtectsTheCodeWithPkceAndAState() {
+      NameValueCollection first = await RunAsync();
+      using var otherCloud = new CloudStub();
+      Task<UserGrant> other = otherCloud.SignIn.AuthorizeAsync(_cancel.Token);
+      NameValueCollection second = await otherCloud.Browser.GetParametersAsync();
+      await otherCloud.Browser.ApproveAsync();
+      await other;
+
+      Assert.NotEqual(first["state"], second["state"]);
+      Assert.NotEqual(first["code_challenge"], second["code_challenge"]);
+      Assert.Equal("S256", first["code_challenge_method"]);
+      JsonNode body = _cloud.Http.Requests[0].Json;
+      byte[] hash = SHA256.HashData(Encoding.ASCII.GetBytes((string)body["code_verifier"]!));
+      Assert.Equal(first["code_challenge"], Base64Url.EncodeToString(hash));
+      Assert.Equal(first["redirect_uri"], (string?)body["redirect_uri"]);
+
+      async Task<NameValueCollection> RunAsync() {
+        Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
+        NameValueCollection authorize = await _cloud.Browser.GetParametersAsync();
+        await _cloud.Browser.ApproveAsync();
+        await signIn;
+        return authorize;
+      }
+    }
+
+    [Fact]
+    [Case("T2.1-6")]
+    public async Task IgnoresACodeWithAnotherState() {
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
+      using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("code=foreign&state=foreign");
+      Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
+      Assert.False(signIn.IsCompleted);
+      Assert.Empty(_cloud.Http.Requests);
+
+      await _cloud.Browser.ApproveAsync();
+      await signIn;
+      Assert.Equal("the-code", (string?)_cloud.Http.Requests[0].Json["code"]);
+    }
+
+    [Fact]
     [Case("T2.1-2")]
     public async Task FailsAfterTwoMinutesWithoutACallback() {
-      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
       await _cloud.Browser.OpenedUrl;
       _cloud.Clock.Advance(TimeSpan.FromSeconds(119));
       Assert.False(signIn.IsCompleted);
@@ -77,7 +124,7 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     [Fact]
     [Case("T2.1-3")]
     public async Task StopsWhenTheUserCancels() {
-      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
       await _cloud.Browser.OpenedUrl;
       await _cancel.CancelAsync();
 
@@ -90,7 +137,7 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
     [Case("T2.1-4")]
     public async Task AnswersACallbackWithAnErrorWith404() {
       _cloud.Http.On(HttpMethod.Post, "/oauth/token").Reply(400, """{"error":"invalid_request"}""");
-      Task<JiraCredentials> signIn = _cloud.SignIn.SignInAsync(_cancel.Token);
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
       using HttpResponseMessage page = await _cloud.Browser.OpenCallbackAsync("error=access_denied");
 
       Assert.Equal(HttpStatusCode.NotFound, page.StatusCode);

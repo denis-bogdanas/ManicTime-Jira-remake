@@ -23,15 +23,30 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     public string RedirectUri => $"http://localhost:{_app.CallbackPorts[0]}/jiracallback/";
 
     /// <summary>
-    /// Waits for the callback, for two minutes at most, answers it and returns the code that it carries. Throws a
-    /// <see cref="TimeoutException"/> when no callback arrives, and an <see cref="OperationCanceledException"/> when the
-    /// user cancels the wait.
+    /// Waits for the callback with a state, for two minutes at most, answers it and returns the code that it carries.
+    /// A code with another state gets an error status and does not end the wait. Throws a <see cref="TimeoutException"/>
+    /// when no callback arrives, and an <see cref="OperationCanceledException"/> when the user cancels the wait.
     /// </summary>
-    public async Task<string?> WaitForCodeAsync(CancellationToken cancellationToken) {
+    public async Task<string?> WaitForCodeAsync(string state, CancellationToken cancellationToken) {
       using var listener = new HttpListener();
       listener.Prefixes.Add(RedirectUri);
       listener.Start();
-      HttpListenerContext context = await WaitForRequestAsync(listener, cancellationToken).ConfigureAwait(false);
+      using var timeout = new CancellationTokenSource(_maxWait, _timeProvider);
+      using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+      HttpListenerContext context;
+      try {
+        context = await listener.GetContextAsync().WaitAsync(stop.Token).ConfigureAwait(false);
+        while (context.Request.QueryString["code"] != null && context.Request.QueryString["state"] != state) {
+          await AnswerAsync(
+              context.Response, HttpStatusCode.BadRequest, CreatePage("This page belongs to no sign-in."))
+              .ConfigureAwait(false);
+          context = await listener.GetContextAsync().WaitAsync(stop.Token).ConfigureAwait(false);
+        }
+      } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+        throw new OperationCanceledException("Canceled by user", cancellationToken);
+      } catch (OperationCanceledException) {
+        throw new TimeoutException("Jira Authentication Listener did not receive a response in given time");
+      }
       string? error = context.Request.QueryString["error"];
       if (error != null) {
         await AnswerAsync(context.Response, HttpStatusCode.NotFound, error).ConfigureAwait(false);
@@ -59,20 +74,11 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       response.StatusCode = (int)status;
       response.ContentType = "text/html; charset=utf-8";
       response.ContentLength64 = content.Length;
-      await response.OutputStream.WriteAsync(content).ConfigureAwait(false);
-      response.Close();
-    }
-
-    private async Task<HttpListenerContext> WaitForRequestAsync(
-        HttpListener listener, CancellationToken cancellationToken) {
       try {
-        return await listener.GetContextAsync()
-            .WaitAsync(_maxWait, _timeProvider, cancellationToken)
-            .ConfigureAwait(false);
-      } catch (TimeoutException) {
-        throw new TimeoutException("Jira Authentication Listener did not receive a response in given time");
-      } catch (OperationCanceledException) {
-        throw new OperationCanceledException("Canceled by user", cancellationToken);
+        await response.OutputStream.WriteAsync(content).ConfigureAwait(false);
+        response.Close();
+      } catch (HttpListenerException) {
+        // The browser has closed the page. The sign-in does not need the answer.
       }
     }
   }

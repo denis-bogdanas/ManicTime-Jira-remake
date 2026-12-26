@@ -33,24 +33,35 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       _timeProvider = timeProvider;
     }
 
-    /// <summary>Runs the sign-in and returns the credentials of the user.</summary>
-    public async Task<JiraCredentials> SignInAsync(CancellationToken cancellationToken) {
+    /// <summary>
+    /// Opens the consent page in the browser, waits for the user and returns what the user has granted.
+    /// </summary>
+    public async Task<UserGrant> AuthorizeAsync(CancellationToken cancellationToken) {
+      var secrets = new SignInSecrets();
       string redirectUri = _listener.RedirectUri;
-      _browser.Open(CreateAuthorizeUrl(redirectUri));
-      string? code = await _listener.WaitForCodeAsync(cancellationToken).ConfigureAwait(false);
+      _browser.Open(CreateAuthorizeUrl(redirectUri, secrets));
+      string? code = await _listener.WaitForCodeAsync(secrets.State, cancellationToken).ConfigureAwait(false);
 
-      TokenAnswer tokens = await _accountClient.ExchangeCodeAsync(code, redirectUri, cancellationToken)
+      TokenAnswer tokens = await _accountClient
+          .ExchangeCodeAsync(code, secrets.Verifier, redirectUri, cancellationToken)
           .ConfigureAwait(false);
       DateTime expiresAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(tokens.ExpiresIn);
       IReadOnlyList<JiraSite> sites = await _accountClient.GetSitesAsync(tokens.AccessToken, cancellationToken)
           .ConfigureAwait(false);
-      string cloudId = sites[0].Id;
-      string accountId = await _accountClient.GetAccountIdAsync(tokens.AccessToken, cloudId, cancellationToken)
-          .ConfigureAwait(false);
-      return new JiraCredentials(cloudId, accountId, tokens.AccessToken, tokens.RefreshToken, expiresAt);
+      return new UserGrant(tokens.AccessToken, tokens.RefreshToken, expiresAt, sites);
     }
 
-    private string CreateAuthorizeUrl(string redirectUri) {
+    /// <summary>Finds the account of the user at a site and returns the credentials for the site.</summary>
+    public async Task<JiraCredentials> OpenSiteAsync(
+        UserGrant grant, JiraSite site, CancellationToken cancellationToken) {
+      string accountId = await _accountClient
+          .GetAccountIdAsync(grant.AccessToken, site.Id, cancellationToken)
+          .ConfigureAwait(false);
+      return new JiraCredentials(
+          site.Id, accountId, grant.AccessToken, grant.RefreshToken, grant.ExpiresAt);
+    }
+
+    private string CreateAuthorizeUrl(string redirectUri, SignInSecrets secrets) {
       var parameters = new Dictionary<string, string> {
         ["audience"] = "api.atlassian.com",
         ["client_id"] = _app.ClientId,
@@ -58,6 +69,9 @@ namespace DenisB.TagPlugins.Jira.OAuth {
         ["redirect_uri"] = redirectUri,
         ["response_type"] = "code",
         ["prompt"] = "consent",
+        ["state"] = secrets.State,
+        ["code_challenge"] = secrets.Challenge,
+        ["code_challenge_method"] = "S256",
       };
       IEnumerable<string> query = parameters.Select(
           parameter => parameter.Key + "=" + Uri.EscapeDataString(parameter.Value));

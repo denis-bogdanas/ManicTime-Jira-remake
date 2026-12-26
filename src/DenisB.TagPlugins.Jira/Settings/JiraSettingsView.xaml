@@ -13,6 +13,8 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width=".4*" />
@@ -41,7 +43,39 @@
         </Style>
       </Button.Style>
     </Button>
-    <controls:ConnectionStatusPresenter Grid.Row="2"
+    <Label Grid.Row="2"
+           Content="{views:LocalValue DenisB.TagSource.Jira.JiraSite}"
+           Visibility="{Binding IsChoosingSite, Converter={StaticResource VisibleWhenTrue}}" />
+    <ListBox Grid.Row="2"
+             Grid.Column="1"
+             MaxHeight="170"
+             Margin="{StaticResource ControlMarginTop}"
+             AutomationProperties.AutomationId="SiteList"
+             ItemsSource="{Binding Sites}"
+             SelectedItem="{Binding SelectedSite}"
+             Visibility="{Binding IsChoosingSite, Converter={StaticResource VisibleWhenTrue}}">
+      <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Url}" />
+        </Style>
+      </ListBox.ItemContainerStyle>
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <StackPanel>
+            <TextBlock Text="{Binding Name}" />
+            <TextBlock Opacity="0.7" Text="{Binding Url}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Button Grid.Row="3"
+            Grid.Column="1"
+            Margin="{StaticResource ControlMarginTop}"
+            AutomationProperties.AutomationId="UseSiteButton"
+            Command="{Binding UseSiteCommand}"
+            Content="{views:LocalValue DenisB.TagSource.Jira.UseThisSite}"
+            Visibility="{Binding IsChoosingSite, Converter={StaticResource VisibleWhenTrue}}" />
+    <controls:ConnectionStatusPresenter Grid.Row="4"
                                         Grid.Column="1"
                                         HorizontalAlignment="Right"
                                         Margin="{StaticResource ControlMarginTop}"
@@ -49,7 +83,7 @@
                                         ConnectionSuccessful="{Binding IsConnected}"
                                         Error="{Binding Error}"
                                         IsConnectionStatusVisible="{Binding ShowConnectionStatus}" />
-    <TextBlock Grid.Row="3"
+    <TextBlock Grid.Row="5"
                Grid.ColumnSpan="2"
                HorizontalAlignment="Left"
                Margin="{StaticResource ControlMarginTop}"

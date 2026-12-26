@@ -12,8 +12,10 @@ namespace DenisB.TagPlugins.Jira {
     private static readonly Dictionary<string, string> _english = new() {
       ["ConnectTo"] = "Connect to:",
       ["JiraCloud"] = "Jira Cloud",
+      ["JiraSite"] = "Jira site",
       ["SaveWork"] = "Save Work",
       ["TryConnectingAgain"] = "Try connecting again",
+      ["UseThisSite"] = "Use this site",
     };
 
     /// <summary>Adds the texts to the texts of ManicTime.</summary>

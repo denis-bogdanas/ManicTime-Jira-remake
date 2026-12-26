@@ -18,15 +18,19 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       _sender = sender;
     }
 
-    /// <summary>Exchanges the code of a callback for tokens.</summary>
+    /// <summary>
+    /// Exchanges the code of a callback for tokens. The PKCE verifier and the redirect URI are those of the authorize
+    /// request.
+    /// </summary>
     public Task<TokenAnswer> ExchangeCodeAsync(
-        string? code, string redirectUri, CancellationToken cancellationToken) {
+        string? code, string verifier, string redirectUri, CancellationToken cancellationToken) {
       return RequestTokensAsync(
           new {
             grant_type = "authorization_code",
             client_id = _app.ClientId,
             client_secret = _app.ClientSecret,
             code,
+            code_verifier = verifier,
             redirect_uri = redirectUri,
           },
           cancellationToken);
