@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.Settings;
+using Microsoft.Extensions.Logging;
 
 namespace DenisB.TagPlugins.Jira.SaveWork {
   /// <summary>
@@ -16,11 +17,17 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     private readonly ITagTimeline _timeline;
     private readonly JiraConnections _connections;
     private readonly JiraClientFactory _clientFactory;
+    private readonly ILogger<WorkPush> _logger;
 
-    public WorkPush(ITagTimeline timeline, JiraConnections connections, JiraClientFactory clientFactory) {
+    public WorkPush(
+        ITagTimeline timeline,
+        JiraConnections connections,
+        JiraClientFactory clientFactory,
+        ILogger<WorkPush> logger) {
       _timeline = timeline;
       _connections = connections;
       _clientFactory = clientFactory;
+      _logger = logger;
     }
 
     /// <summary>
@@ -39,12 +46,24 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
 
       var rows = new List<PushRow>();
       foreach (UserWorklog worklog in plan.Deletions) {
-        rows.Add(await DeleteAsync(client, worklog, cancellationToken).ConfigureAwait(false));
+        Report(await DeleteAsync(client, worklog, cancellationToken).ConfigureAwait(false));
       }
       foreach (PushStep step in plan.Steps) {
-        rows.Add(await SaveAsync(client, step, cancellationToken).ConfigureAwait(false));
+        Report(await SaveAsync(client, step, cancellationToken).ConfigureAwait(false));
       }
       return new PushReport(plan.Steps.Count > 0, rows);
+
+      void Report(PushRow row) {
+        rows.Add(row);
+        if (row.Error != null) {
+          _logger.LogError(
+              row.Error,
+              "{Action} of the worklog of {TaskKey} on {Day:yyyy-MM-dd} failed.",
+              row.Action,
+              row.TaskKey,
+              row.Day);
+        }
+      }
     }
 
     private static DateTime ToStart(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);

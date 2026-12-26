@@ -7,6 +7,7 @@ using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.SaveWork;
 using DenisB.TagPlugins.Jira.Settings;
 using DenisB.TagPlugins.Jira.Tests.Support;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
@@ -128,6 +129,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     [Theory]
     [Case("T5.5-6")]
     [Case("T5.5-28")]
+    [Case("T8-2")]
     [InlineData(true, "POST /rest/api/2/issue/PAY-1/worklog: StatusCode: 500, Content: broken")]
     [InlineData(false, "POST /rest/api/2/issue/PAY-1/worklog: Jira gave no answer.")]
     public async Task GoesOnAfterAFailedCreate(bool hasAnswer, string message) {
@@ -136,6 +138,9 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       _ = hasAnswer ? route.Reply(500, "broken") : route.CloseConnection();
       PushReport report = await _stub.PushAsync();
       Assert.StartsWith(message, report.Rows[0].Error!.Message);
+      string line = Assert.Single(_stub.Cloud.Log.GetLines(LogLevel.Error));
+      Assert.StartsWith("Add of the worklog of PAY-1 on 2026-01-08 failed.", line);
+      Assert.Contains(message, line);
       Assert.Null(report.Rows[1].Error);
       Assert.Equal(["APP-1 10:00 30"], _stub.Worklogs);
     }
@@ -340,6 +345,9 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.False(report.HasTaskEntries);
       Assert.Equal([("PAY-1", true), ("APP-1", false)], report.Rows.Select(row => (row.TaskKey, row.Error != null)));
       Assert.Equal(["PAY-1 09:00 30"], _stub.Worklogs);
+      Assert.StartsWith(
+          "Delete of the worklog of PAY-1 on 2026-01-08 failed.",
+          Assert.Single(_stub.Cloud.Log.GetLines(LogLevel.Error)));
       _stub.Cloud.Http.Remove(fault);
       Assert.Null(Assert.Single((await _stub.PushAsync()).Rows).Error);
       Assert.Empty(_stub.Worklogs);

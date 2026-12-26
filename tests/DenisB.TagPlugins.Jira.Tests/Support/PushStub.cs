@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.SaveWork;
 using DenisB.TagPlugins.Jira.Settings;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.Support {
@@ -30,7 +31,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
 
     public PushStub() {
       Connection = Cloud.Store.Add("Jira", Settings);
-      Push = new WorkPush(Timeline, Cloud.Connections, Cloud.ClientFactory);
+      Push = new WorkPush(Timeline, Cloud.Connections, Cloud.ClientFactory, Cloud.Log.CreateLogger<WorkPush>());
       Cloud.Http.On(HttpMethod.Post, SearchPath, IsKeyLookup).Reply(AnswerKeyLookup);
       Cloud.Http.On(HttpMethod.Post, SearchPath, IsWorklogSearch).Reply(AnswerWorklogSearch);
       Cloud.Http.On(HttpMethod.Get, _issuePath + "*").Reply(AnswerWorklogRead);
