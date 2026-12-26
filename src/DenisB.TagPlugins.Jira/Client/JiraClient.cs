@@ -10,6 +10,9 @@ using Finkit.ManicTime.Shared.Logging;
 namespace DenisB.TagPlugins.Jira.Client {
   /// <summary>The Jira REST calls of the plugin, for one connection.</summary>
   public class JiraClient {
+    /// <summary>The number of issues that the plugin asks for. Jira Cloud returns fewer.</summary>
+    private const int _maxIssuesPerPage = 1000;
+
     private const string _browseProjects = "BROWSE_PROJECTS";
 
     private readonly JiraRequestSender _sender;
@@ -56,6 +59,21 @@ namespace DenisB.TagPlugins.Jira.Client {
       JiraIssueCount answer = await PostAsync<JiraIssueCount>(
           "/rest/api/3/search/approximate-count", new { Jql = query }, cancellationToken).ConfigureAwait(false);
       return answer.Count;
+    }
+
+    /// <summary>Returns one page of the issues that a query finds, with their summaries and projects.</summary>
+    /// <param name="query">The JQL query.</param>
+    /// <param name="pageToken">The token that the page before it gave, or null for the first page.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task<JiraIssuePage> SearchIssuesAsync(
+        string query, string? pageToken, CancellationToken cancellationToken) {
+      var body = new {
+        MaxResults = _maxIssuesPerPage,
+        Jql = query,
+        Fields = (string[])["summary", "project"],
+        NextPageToken = pageToken,
+      };
+      return PostAsync<JiraIssuePage>("/rest/api/3/search/jql", body, cancellationToken);
     }
 
     /// <summary>Returns the worklogs of an issue. An issue that does not exist has none.</summary>
