@@ -101,7 +101,7 @@
               <GridViewColumn.CellTemplate>
                 <DataTemplate>
                   <Grid>
-                    <TextBlock Text="{views:LocalValue Ok}"
+                    <TextBlock Text="{Binding Result}"
                                Visibility="{Binding HasSucceeded, Converter={StaticResource VisibleWhenTrue}}" />
                     <TextBlock Visibility="{Binding HasFailed, Converter={StaticResource VisibleWhenTrue}}">
                       <Hyperlink AutomationProperties.AutomationId="{Binding ErrorLinkId, Mode=OneWay}"
@@ -109,7 +109,7 @@
                                  CommandParameter="{Binding}"
                                  Foreground="Red"
                                  TextDecorations="Underline">
-                        <TextBlock Text="{views:LocalValue Error}" />
+                        <Run Text="{Binding Result, Mode=OneWay}" />
                       </Hyperlink>
                     </TextBlock>
                   </Grid>

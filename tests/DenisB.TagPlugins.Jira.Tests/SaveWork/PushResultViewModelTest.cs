@@ -29,7 +29,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       PushResultRow row = window.Rows[0];
       Assert.Equal(
           ("PAY-1", "1.25", "note", "Add"), (row.TaskKey, row.Duration.Split(' ')[0], row.Note, row.Action));
-      Assert.Equal((false, false), (row.HasReason, row.HasFailed));
+      Assert.Equal((false, false, "OK"), (row.HasReason, row.HasFailed, row.Result));
       Assert.Equal((true, false), (window.Rows[1].HasReason, window.Rows[1].HasFailed));
       Assert.Equal(["TaskLink1", "TaskLink2"], window.Rows.Select(row => row.TaskLinkId));
     }
@@ -42,6 +42,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       PushResultViewModel window = CreateWindow(null, _added with { Error = error }, _skipped);
       Assert.Equal("1 of 2 Jira Tags failed to save.", window.Summary);
       Assert.True(window.HasFailures);
+      Assert.Equal("Error", window.Rows[0].Result);
       window.ShowErrorCommand.Execute(window.Rows[0]);
       Assert.Same(error, Assert.Single(_dialogs.Errors));
       window.ShowReasonCommand.Execute(window.Rows[1]);

@@ -34,6 +34,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     /// <summary>Whether the action succeeded.</summary>
     public bool HasSucceeded => !HasFailed;
 
+    /// <summary>The result of the action.</summary>
+    public string Result => Texts.Get(HasFailed ? "Error" : "Ok");
+
     /// <summary>The automation id of the link to the task.</summary>
     public string TaskLinkId => $"TaskLink{Number}";
 
@@ -45,7 +48,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
 
     /// <summary>Returns the text that a screen reader reads for the row.</summary>
     public override string ToString() {
-      return $"{Day}, {TaskKey}, {Duration}, {Note}, {Action}, {(HasFailed ? "Error" : "OK")}";
+      return $"{Day}, {TaskKey}, {Duration}, {Note}, {Action}, {Result}";
     }
   }
 }

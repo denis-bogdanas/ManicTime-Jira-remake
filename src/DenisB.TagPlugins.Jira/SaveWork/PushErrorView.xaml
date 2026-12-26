@@ -12,6 +12,7 @@
              MaxWidth="560"
              MaxHeight="400"
              Margin="{StaticResource ControlMarginTop}"
+             Padding="0,0,0,8"
              AutomationProperties.AutomationId="ErrorText"
              Background="Transparent"
              BorderThickness="0"

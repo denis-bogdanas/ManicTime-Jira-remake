@@ -30,6 +30,7 @@ namespace DenisB.TagPlugins.Jira {
       ["NoAnswer"] = "Jira gave no answer.",
       ["NothingToSave"] = "No Jira Tags were found.",
       ["NumberOfTasksFound"] = "No. of tasks found",
+      ["Ok"] = "OK",
       ["Projects"] = "Projects",
       ["PushCanceled"] = "The push was canceled. The rows show what it did before.",
       ["RequestRefused"] = "Jira refused the request.",
