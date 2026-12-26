@@ -141,9 +141,10 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       ShowNothingToSave = false;
       SaveCommand.CanExecute = false;
       IsBusy = true;
+      PushReport? report = null;
       Exception? failure = null;
       try {
-        PushReport report = await Task.Run(() => _push.PushAsync(connectionId, from, to, CancellationToken.None));
+        report = await Task.Run(() => _push.PushAsync(connectionId, from, to, CancellationToken.None));
         ShowNothingToSave = !report.HasTaskEntries;
         await Task.Run(() => StoreLastSave(connectionId, from, to));
         UpdateLastSave();
@@ -155,6 +156,8 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       SaveCommand.CanExecute = true;
       if (failure != null) {
         _dialogs.ShowError(WindowHost, failure);
+      } else if (report!.Rows.Count > 0) {
+        _dialogs.ShowResult(WindowHost, report, _connections.Get(connectionId).Settings.Url);
       }
     }
 

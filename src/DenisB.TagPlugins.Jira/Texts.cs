@@ -10,11 +10,15 @@ namespace DenisB.TagPlugins.Jira {
     private const string _keyPrefix = JiraPlugin.Id + ".";
 
     private static readonly Dictionary<string, string> _english = new() {
+      ["Add"] = "Add",
+      ["AllSaved"] = "All Jira Tags saved successfully.",
       ["AlreadySaved"] = "Already saved.",
       ["AssignedToMe"] = "Assigned to me",
       ["BrowseProjectsPermissionRequired"] = "You need the permission \"Browse Projects\" to use this project.",
       ["CapWarning"] = "The import loads only the first {0:N0} tasks.",
       ["ConnectTo"] = "Connect to:",
+      ["Day"] = "Day",
+      ["FailedToSave"] = "{0} of {1} Jira Tags failed to save.",
       ["JiraCloud"] = "Jira Cloud",
       ["JiraConnection"] = "Jira connection",
       ["JiraSite"] = "Jira site",
@@ -29,6 +33,8 @@ namespace DenisB.TagPlugins.Jira {
       ["SelectAll"] = "Select all",
       ["SelectionCount"] = "({0}/{1} selected)",
       ["ShowTasks"] = "Show tasks",
+      ["Skip"] = "Skip",
+      ["Task"] = "Task",
       ["TaskStatuses"] = "Task statuses",
       ["TryConnectingAgain"] = "Try connecting again",
       ["UseThisSite"] = "Use this site",

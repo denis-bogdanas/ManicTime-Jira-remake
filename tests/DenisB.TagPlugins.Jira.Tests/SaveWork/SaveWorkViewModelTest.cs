@@ -85,6 +85,21 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal(Format(_day), dialog.LastSave);
     }
 
+    [Fact]
+    [Case("T5.6-1")]
+    public async Task ShowsTheRowsOfThePush() {
+      _push.Tag("9:00", "9:30", null, "#PAY-1");
+      SaveWorkViewModel dialog = CreateDialog();
+      await dialog.SaveAsync();
+      Assert.Single(Assert.Single(_dialogs.Reports).Rows);
+      Assert.False(dialog.ShowNothingToSave);
+
+      _push.Timeline.Clear();
+      await dialog.SaveAsync();
+      Assert.Single(_dialogs.Reports);
+      Assert.True(dialog.ShowNothingToSave);
+    }
+
     [Theory]
     [Case("T5.5-26")]
     [Case("T5.5-34")]
