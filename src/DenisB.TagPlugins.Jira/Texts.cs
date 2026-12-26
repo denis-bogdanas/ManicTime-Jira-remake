@@ -10,7 +10,10 @@ namespace DenisB.TagPlugins.Jira {
     private const string _keyPrefix = JiraPlugin.Id + ".";
 
     private static readonly Dictionary<string, string> _english = new() {
+      ["ConnectTo"] = "Connect to:",
+      ["JiraCloud"] = "Jira Cloud",
       ["SaveWork"] = "Save Work",
+      ["TryConnectingAgain"] = "Try connecting again",
     };
 
     /// <summary>Adds the texts to the texts of ManicTime.</summary>

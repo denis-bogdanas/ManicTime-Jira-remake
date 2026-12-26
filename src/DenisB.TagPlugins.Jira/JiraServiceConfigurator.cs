@@ -1,3 +1,5 @@
+using DenisB.TagPlugins.Jira.Client;
+using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 using ManicTime;
@@ -10,6 +12,13 @@ namespace DenisB.TagPlugins.Jira {
     public void ConfigureServices(IServiceCollection services) {
       services.AddSingleton<IConnectionStore, HostConnectionStore>();
       services.AddSingleton<JiraConnections>();
+      services.AddSingleton<IHttpSender, HostHttpSender>();
+      services.AddSingleton(JiraEndpoints.Atlassian);
+      services.AddSingleton(OAuthApp.TasksFromJira);
+      services.AddSingleton<IBrowser, DefaultBrowser>();
+      services.AddSingleton<CallbackListener>();
+      services.AddSingleton<AccountClient>();
+      services.AddSingleton<JiraSignIn>();
       services.AddSingleton<ITagSource, JiraTagSource>();
       services.AddTransient<ITagSourceSettingsViewModel, JiraSettingsViewModel>();
     }

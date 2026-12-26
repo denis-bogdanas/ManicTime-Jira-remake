@@ -1,6 +1,64 @@
 <UserControl x:Class="DenisB.TagPlugins.Jira.Settings.JiraSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Finkit.ManicTime.Client.Controls;assembly=Finkit.ManicTime.Client"
+             xmlns:views="clr-namespace:Finkit.ManicTime.Client.Main.Views;assembly=Finkit.ManicTime.Client"
              MaxHeight="900">
-  <Grid />
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </UserControl.Resources>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width=".4*" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <Label Content="{views:LocalValue DenisB.TagSource.Jira.ConnectTo}" />
+    <RadioButton Grid.Column="1"
+                 HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="JiraCloudOption"
+                 Content="{views:LocalValue DenisB.TagSource.Jira.JiraCloud}"
+                 IsChecked="True" />
+    <Button Grid.Row="1"
+            Grid.Column="1"
+            Margin="{StaticResource ControlMarginTop}"
+            AutomationProperties.AutomationId="ConnectButton"
+            Command="{Binding ConnectCommand}"
+            Content="{views:LocalValue Connect}">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRefreshTokenRefused}" Value="True">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
+    <controls:ConnectionStatusPresenter Grid.Row="2"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Right"
+                                        Margin="{StaticResource ControlMarginTop}"
+                                        AutomationProperties.AutomationId="ConnectionStatus"
+                                        ConnectionSuccessful="{Binding IsConnected}"
+                                        Error="{Binding Error}"
+                                        IsConnectionStatusVisible="{Binding ShowConnectionStatus}" />
+    <TextBlock Grid.Row="3"
+               Grid.ColumnSpan="2"
+               HorizontalAlignment="Left"
+               Margin="{StaticResource ControlMarginTop}"
+               Visibility="{Binding IsRefreshTokenRefused, Converter={StaticResource VisibleWhenTrue}}">
+      <Hyperlink AutomationProperties.AutomationId="TryConnectingAgainLink"
+                 Command="{Binding ConnectCommand}"
+                 TextDecorations="Underline">
+        <TextBlock Text="{views:LocalValue DenisB.TagSource.Jira.TryConnectingAgain}" />
+      </Hyperlink>
+    </TextBlock>
+  </Grid>
 </UserControl>
