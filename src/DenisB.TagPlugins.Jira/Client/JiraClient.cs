@@ -10,6 +10,9 @@ using Microsoft.Extensions.Logging;
 namespace DenisB.TagPlugins.Jira.Client {
   /// <summary>The Jira REST calls of the plugin, for one connection.</summary>
   public class JiraClient {
+    /// <summary>The path of the search for issues.</summary>
+    public const string SearchPath = "/rest/api/3/search/jql";
+
     /// <summary>The number of issues that the plugin asks for. Jira Cloud returns fewer.</summary>
     private const int _maxIssuesPerPage = 1000;
 
@@ -76,7 +79,7 @@ namespace DenisB.TagPlugins.Jira.Client {
         Fields = (string[])["summary", "project"],
         NextPageToken = pageToken,
       };
-      return PostAsync<JiraIssuePage>("/rest/api/3/search/jql", body, cancellationToken);
+      return PostAsync<JiraIssuePage>(SearchPath, body, cancellationToken);
     }
 
     /// <summary>Returns the worklogs of an issue. An issue that does not exist has none.</summary>

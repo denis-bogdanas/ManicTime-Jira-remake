@@ -25,6 +25,7 @@ namespace DenisB.TagPlugins.Jira {
       services.AddSingleton<TaskImport>();
       services.AddSingleton<ITagSource, JiraTagSource>();
       services.AddSingleton<IDayView, HostDayView>();
+      services.AddSingleton<ITagTimeline, HostTagTimeline>();
       services.AddSingleton<WorkPush>();
       services.AddTransient<SaveWorkViewModel>();
       services.AddTransient<ImportFilterViewModel>();

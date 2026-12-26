@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DenisB.TagPlugins.Jira.SaveWork;
+using DenisB.TagPlugins.Jira.Settings;
+using DenisB.TagPlugins.Jira.Tests.Support;
+using Xunit;
+
+namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
+  /// <summary>Tests of the choice of the tag entries that a push saves.</summary>
+  public class WorkSelectionTest {
+    private static readonly DateOnly _day = PushStub.Day;
+
+    [Fact]
+    [Case("T5.3-1")]
+    public void SplitsAnEntryPerDay() {
+      TagEntry entry = CreateEntry("23:30", "48:30", "#PAY-1");
+      IReadOnlyList<WorkItem> items = Select([entry], days: 3);
+      Assert.Equal(
+          [PushStub.ToTime("23:30"), PushStub.ToTime("24:00"), PushStub.ToTime("48:00")],
+          items.Select(item => item.Start));
+      Assert.Equal([1799, 86399, 1800], items.Select(item => (int)item.Duration.TotalSeconds));
+
+      Assert.Equal(PushStub.ToTime("23:30"), Assert.Single(Select([entry])).Start);
+      Assert.Empty(WorkSelection.Select([entry], [], _day.AddDays(-1), _day.AddDays(-1)));
+    }
+
+    [Theory]
+    [Case("T5.3-2")]
+    [InlineData("PAY-1", "#PAY-1 text")]
+    [InlineData("PAY-1", "Payments", "#PAY-1 \"Summary - with a dash\"")]
+    [InlineData("pay-1", "#pay-1")]
+    [InlineData(null, "#PAY-1", "#PAY-2")]
+    [InlineData(null, "#PAY-1", "#urgent")]
+    [InlineData(null, "#nokey")]
+    [InlineData(null, "PAY-1")]
+    public void ReadsTheKeyFromTheOnlyJiraTag(string? key, params string[] tags) {
+      Assert.Equal(key, TaskTag.FindKey(tags));
+    }
+
+    [Fact]
+    [Case("T5.3-3")]
+    public void TakesOnlyEntriesWithTheStartingTags() {
+      TagEntry[] entries = [
+        CreateEntry("9:00", "9:30", "client", "Work", "#PAY-1"),
+        CreateEntry("10:00", "10:30", "Client", "#PAY-2"),
+        CreateEntry("11:00", "11:30", "#PAY-3"),
+      ];
+      Assert.Equal(["PAY-1", "PAY-2"], Select(entries, startingTags: ["Client"]).Select(item => item.TaskKey));
+      Assert.Equal(["PAY-1"], Select(entries, startingTags: ["Client", "work"]).Select(item => item.TaskKey));
+    }
+
+    [Fact]
+    [Case("T5.3-5")]
+    public void OrdersByDayAndThenByProject() {
+      WorkItem[] items = [
+        .. Select(
+            [
+              CreateEntry("8:00", "8:30", "Other", "#OTH-1"),
+              CreateEntry("9:00", "9:30", "App", "#APP-1"),
+              CreateEntry("10:00", "10:30", "payments", "#PAY-1"),
+              CreateEntry("11:00", "11:30", "Payments", "#PAY-2"),
+              CreateEntry("33:00", "33:30", "Payments", "#PAY-3"),
+            ],
+            days: 2),
+      ];
+      ProjectItem[] projects = [new ProjectItem("PAY", "Payments"), new ProjectItem("APP", "App")];
+      Assert.Equal(
+          ["PAY-2", "APP-1", "OTH-1", "PAY-1", "PAY-3"],
+          WorkSelection.Order(items, projects).Select(item => item.TaskKey));
+      Assert.Equal(
+          ["OTH-1", "APP-1", "PAY-1", "PAY-2", "PAY-3"],
+          WorkSelection.Order(items, []).Select(item => item.TaskKey));
+    }
+
+    private static TagEntry CreateEntry(string start, string end, params string[] tags) {
+      return new TagEntry(PushStub.ToTime(start), PushStub.ToTime(end), tags, null);
+    }
+
+    private static IReadOnlyList<WorkItem> Select(
+        IEnumerable<TagEntry> entries, int days = 1, params string[] startingTags) {
+      return WorkSelection.Select(entries, startingTags, _day, _day.AddDays(days - 1));
+    }
+  }
+}

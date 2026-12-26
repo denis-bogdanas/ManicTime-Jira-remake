@@ -11,15 +11,18 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
   public sealed class SaveWorkViewModelTest : IDisposable {
     private static readonly DateTime _day = new(2026, 1, 8);
 
-    private readonly CloudStub _cloud = new();
+    private readonly CloudStub _cloud;
+    private readonly PushStub _push;
     private readonly TestDayView _dayView = new() { Day = DateOnly.FromDateTime(_day) };
     private readonly JiraConnection _connection;
 
     public SaveWorkViewModelTest() {
-      _connection = _cloud.Store.Add("Jira", new JiraTagSourceSettings().WithCredentials(CloudStub.Credentials));
+      _push = new PushStub();
+      _cloud = _push.Cloud;
+      _connection = _push.Connection;
     }
 
-    public void Dispose() => _cloud.Dispose();
+    public void Dispose() => _push.Dispose();
 
     [Fact]
     [Case("T5.1-1")]
@@ -82,7 +85,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     private static string Format(DateTime day) => day.ToDateTimeString(DateTimeFormat.LongDate);
 
     private SaveWorkViewModel CreateDialog() {
-      return new SaveWorkViewModel(_cloud.Connections, new WorkPush(), _dayView, _cloud.Clock);
+      return new SaveWorkViewModel(_cloud.Connections, _push.Push, _dayView, _cloud.Clock);
     }
   }
 }

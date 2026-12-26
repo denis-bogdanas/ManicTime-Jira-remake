@@ -19,9 +19,9 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     public int SaveCount { get; private set; }
 
     /// <summary>Stores a new connection.</summary>
-    public JiraConnection Add(string name, JiraTagSourceSettings settings) {
+    public JiraConnection Add(string name, JiraTagSourceSettings settings, params string[] startingTags) {
       lock (_lock) {
-        var connection = new JiraConnection(++_lastId, name, settings);
+        var connection = new JiraConnection(++_lastId, name, settings) { StartingTags = startingTags };
         _records.Add(Record.From(connection));
         return connection;
       }
@@ -57,16 +57,19 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     }
 
     /// <summary>A connection in its stored form.</summary>
-    private sealed record Record(int Id, string Name, ExpandoObject Settings) {
+    private sealed record Record(int Id, string Name, IReadOnlyList<string> StartingTags, ExpandoObject Settings) {
       public static Record From(JiraConnection connection) {
         return new Record(
-            connection.Id, connection.Name, TagSourceInstanceDocument.CreateSettings(connection.Settings));
+            connection.Id, connection.Name, connection.StartingTags, TagSourceInstanceDocument.CreateSettings(
+              connection.Settings));
       }
 
       public JiraConnection ToConnection() {
         var document = new TagSourceInstanceDocument(Id, "", Name, [], false, Settings, default, "");
         return new JiraConnection(
-            Id, Name, (JiraTagSourceSettings)document.GetSettings(typeof(JiraTagSourceSettings)));
+            Id, Name, (JiraTagSourceSettings)document.GetSettings(typeof(JiraTagSourceSettings))) {
+          StartingTags = StartingTags,
+        };
       }
     }
   }
