@@ -29,7 +29,7 @@ namespace DenisB.TagPlugins.Jira {
 
     /// <inheritdoc />
     void ITagSource.InstanceUpdated(int instanceId, ITagSourceSettings settings) {
-      if (!_connections.IsUpdating) {
+      if (!_connections.IsUpdating(settings)) {
         InstanceUpdated(instanceId, settings);
         return;
       }

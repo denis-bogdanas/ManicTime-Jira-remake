@@ -12,12 +12,13 @@ namespace DenisB.TagPlugins.Jira.Settings {
     private readonly IConnectionStore _store;
     private readonly Lock _lock = new();
 
+    /// <summary>The settings that <see cref="Update"/> is saving, or null.</summary>
+    private volatile JiraTagSourceSettings? _saving;
+
     public JiraConnections(IConnectionStore store) {
       _store = store;
     }
 
-    /// <summary>Whether the current thread is saving a change of the plugin.</summary>
-    public bool IsUpdating => _lock.IsHeldByCurrentThread;
 
     /// <summary>Returns all connections.</summary>
     public IReadOnlyList<JiraConnection> GetAll() => _store.GetConnections();
@@ -28,12 +29,23 @@ namespace DenisB.TagPlugins.Jira.Settings {
           ?? throw new InvalidOperationException($"The Jira connection {id} does not exist any more.");
     }
 
+    /// <summary>
+    /// Tells whether a save that ManicTime reports comes from <see cref="Update"/> and not from the user. ManicTime
+    /// reports a save before it ends, on a thread of its own, and passes on the settings object of the save.
+    /// </summary>
+    public bool IsUpdating(object settings) => ReferenceEquals(settings, _saving);
+
     /// <summary>Applies a change to the stored settings of a connection and returns the settings after it.</summary>
     public JiraTagSourceSettings Update(int id, Func<JiraTagSourceSettings, JiraTagSourceSettings> change) {
       lock (_lock) {
         JiraConnection connection = Get(id);
         JiraTagSourceSettings settings = change(connection.Settings).ToStored();
-        _store.Save(connection with { Settings = settings });
+        _saving = settings;
+        try {
+          _store.Save(connection with { Settings = settings });
+        } finally {
+          _saving = null;
+        }
         return settings;
       }
     }

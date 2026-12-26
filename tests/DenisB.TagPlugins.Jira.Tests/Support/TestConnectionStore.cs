@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 
@@ -16,7 +17,9 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     private readonly List<Record> _records = [];
     private int _lastId;
 
-    /// <summary>Reports each save on the thread that saves, as ManicTime does.</summary>
+    /// <summary>
+    /// Reports each save before it returns, on another thread and with the same settings object, as ManicTime does.
+    /// </summary>
     public event Action<JiraConnection>? Saved;
 
     /// <summary>The number of calls of <see cref="Save"/>.</summary>
@@ -58,7 +61,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
         _records[_records.FindIndex(record => record.Id == connection.Id)] = Record.From(connection);
         SaveCount++;
       }
-      Saved?.Invoke(connection);
+      Task.Run(() => Saved?.Invoke(connection)).Wait();
     }
 
     /// <summary>A connection in its stored form.</summary>
