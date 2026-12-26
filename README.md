@@ -2,7 +2,12 @@
 
 A plugin for [ManicTime](https://www.manictime.com) that imports Jira tasks as tags and saves tagged time to Jira as worklogs. It is an independent plugin, not made by ManicTime.
 
-The plugin is under development. The repository holds the build and test setup and no working function.
+The plugin is under development. It works with Jira Cloud:
+
+- It signs you in to Jira in the browser and imports the tasks of the projects and statuses that you choose.
+- It saves the tag entries of a range of days as worklogs. After a save, your worklogs in Jira match your tag entries for these days. The plugin deletes a worklog of yours that has no tag entry in the range, so edit your time in ManicTime and not in Jira.
+
+Not available yet: Jira Server and Data Center, Tempo, the rounding of durations, and the grouping of tag entries.
 
 ## Build
 
@@ -41,6 +46,20 @@ This command builds without running the tests:
 ```powershell
 dotnet build -p:RunTests=false
 ```
+
+### Live tests
+
+A second suite runs the plugin against a live Jira site. The build compiles it and does not run it. It needs a Jira Cloud site with more than 100 tasks, and a project in which it can create and delete tasks. It works only on tasks that it creates.
+
+1. Copy `live-tests.example.json` to `live-tests.local.json`. Git ignores the copy, because it will hold your tokens.
+2. Fill in `cloudId`, `siteUrl` and `projectKey`. `https://<your site>.atlassian.net/_edge/tenant_info` shows the cloud id of a site.
+3. Run in the repository root:
+
+   ```powershell
+   dotnet run --project tests\DenisB.TagPlugins.Jira.LiveTests
+   ```
+
+The first run opens the browser for the sign-in. The sign-in app of the plugin is not shared yet, so only its owner can approve it. The suite stores the tokens in `live-tests.local.json`, and later runs need no browser.
 
 ## Code style
 

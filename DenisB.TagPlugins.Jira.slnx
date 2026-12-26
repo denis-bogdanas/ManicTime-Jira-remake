@@ -3,6 +3,7 @@
     <Project Path="src/DenisB.TagPlugins.Jira/DenisB.TagPlugins.Jira.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DenisB.TagPlugins.Jira.LiveTests/DenisB.TagPlugins.Jira.LiveTests.csproj" />
     <Project Path="tests/DenisB.TagPlugins.Jira.Tests/DenisB.TagPlugins.Jira.Tests.csproj" />
   </Folder>
 </Solution>
