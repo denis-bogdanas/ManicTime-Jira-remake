@@ -15,7 +15,8 @@ namespace DenisB.TagPlugins.Jira.Settings {
     /// <inheritdoc />
     public IReadOnlyList<JiraConnection> GetConnections() {
       return [
-        .. GetInstances().Select(instance => new JiraConnection(instance.Id, instance.Name, instance.Settings)),
+        .. GetInstances().Select(instance => new JiraConnection(
+            instance.Id, instance.Name, instance.Settings as JiraTagSourceSettings ?? new JiraTagSourceSettings())),
       ];
     }
 

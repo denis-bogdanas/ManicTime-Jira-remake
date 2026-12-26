@@ -2,7 +2,6 @@ using System;
 using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.SaveWork;
 using DenisB.TagPlugins.Jira.Settings;
-using Finkit.ManicTime.Common.TagSources;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.Support {
@@ -42,18 +41,13 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     [Fact]
     public void TheStoreReturnsWhatWasSaved() {
       var store = new TestConnectionStore();
-      JiraConnection connection = store.Add("Jira", new SampleSettings { Text = "before" });
+      JiraConnection connection = store.Add("Jira", new JiraTagSourceSettings { Username = "before" });
 
-      store.Save(connection with { Settings = new SampleSettings { Text = "after" } });
+      store.Save(connection with { Settings = new JiraTagSourceSettings { Username = "after" } });
 
       JiraConnection saved = Assert.Single(store.GetConnections());
-      Assert.Equal("after", Assert.IsType<SampleSettings>(saved.Settings).Text);
-      Assert.Equal("after", store.GetStoredSettings(connection.Id)["text"]);
-    }
-
-    /// <summary>Settings of a sample connection.</summary>
-    private sealed class SampleSettings : ITagSourceSettings {
-      public string? Text { get; set; }
+      Assert.Equal("after", saved.Settings.Username);
+      Assert.Equal("after", store.GetStoredSettings(connection.Id)["username"]);
     }
   }
 }

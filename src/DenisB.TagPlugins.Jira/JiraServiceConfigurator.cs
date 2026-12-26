@@ -9,6 +9,7 @@ namespace DenisB.TagPlugins.Jira {
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services) {
       services.AddSingleton<IConnectionStore, HostConnectionStore>();
+      services.AddSingleton<JiraConnections>();
       services.AddSingleton<ITagSource, JiraTagSource>();
       services.AddTransient<ITagSourceSettingsViewModel, JiraSettingsViewModel>();
     }
