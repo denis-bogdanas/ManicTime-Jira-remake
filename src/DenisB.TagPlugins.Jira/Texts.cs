@@ -10,10 +10,18 @@ namespace DenisB.TagPlugins.Jira {
     private const string _keyPrefix = JiraPlugin.Id + ".";
 
     private static readonly Dictionary<string, string> _english = new() {
+      ["AssignedToMe"] = "Assigned to me",
+      ["BrowseProjectsPermissionRequired"] = "You need the permission \"Browse Projects\" to use this project.",
       ["ConnectTo"] = "Connect to:",
       ["JiraCloud"] = "Jira Cloud",
       ["JiraSite"] = "Jira site",
+      ["NumberOfTasksFound"] = "No. of tasks found",
+      ["Projects"] = "Projects",
       ["SaveWork"] = "Save Work",
+      ["SelectAll"] = "Select all",
+      ["SelectionCount"] = "({0}/{1} selected)",
+      ["ShowTasks"] = "Show tasks",
+      ["TaskStatuses"] = "Task statuses",
       ["TryConnectingAgain"] = "Try connecting again",
       ["UseThisSite"] = "Use this site",
     };
