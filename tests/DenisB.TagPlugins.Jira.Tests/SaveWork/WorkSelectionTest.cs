@@ -19,7 +19,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal(
           [PushStub.ToTime("23:30"), PushStub.ToTime("24:00"), PushStub.ToTime("48:00")],
           items.Select(item => item.Start));
-      Assert.Equal([1799, 86399, 1800], items.Select(item => (int)item.Duration.TotalSeconds));
+      Assert.Equal([1800, 86400, 1800], items.Select(item => (int)item.Duration.TotalSeconds));
 
       Assert.Equal(PushStub.ToTime("23:30"), Assert.Single(Select([entry])).Start);
       Assert.Empty(WorkSelection.Select([entry], [], _day.AddDays(-1), _day.AddDays(-1)));

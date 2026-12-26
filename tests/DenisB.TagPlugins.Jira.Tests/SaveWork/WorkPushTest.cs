@@ -376,6 +376,14 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Equal(["POST PAY-1"], _stub.Writes);
     }
 
+    [Fact]
+    [Case("T5.3-6")]
+    public async Task SplitsAtMidnight() {
+      _stub.Tag("23:29:30", "24:30", null, "#PAY-1");
+      await _stub.PushAsync(days: 2);
+      Assert.Equal(["PAY-1 23:29 31", "PAY-1 24:00 30"], _stub.Worklogs);
+    }
+
     [Theory]
     [Case("T5.4-8")]
     [InlineData(20, 1)]

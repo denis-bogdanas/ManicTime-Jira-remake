@@ -40,7 +40,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     private static IEnumerable<TagEntry> SplitByDay(TagEntry entry) {
       DateTime start = entry.Start;
       while (start.Date < entry.End.Date) {
-        yield return entry with { Start = start, End = start.Date.AddDays(1).AddSeconds(-1) };
+        yield return entry with { Start = start, End = start.Date.AddDays(1) };
         start = start.Date.AddDays(1);
       }
       yield return entry with { Start = start };
