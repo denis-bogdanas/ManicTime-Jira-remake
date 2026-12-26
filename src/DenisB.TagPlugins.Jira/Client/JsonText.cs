@@ -13,9 +13,12 @@ namespace DenisB.TagPlugins.Jira.Client {
       Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    /// <summary>Returns the JSON text of an object.</summary>
+    public static string Write(object value) => JsonSerializer.Serialize(value, _options);
+
     /// <summary>Returns the content of a request.</summary>
     public static StringContent ToContent(object value) {
-      return new StringContent(JsonSerializer.Serialize(value, _options), Encoding.UTF8, "application/json");
+      return new StringContent(Write(value), Encoding.UTF8, "application/json");
     }
 
     /// <summary>Reads the content of an answer.</summary>

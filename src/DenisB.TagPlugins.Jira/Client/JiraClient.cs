@@ -122,6 +122,9 @@ namespace DenisB.TagPlugins.Jira.Client {
         Started = JiraTimeConverter.Format(started),
         Comment = comment,
       };
+      _logger.LogInformation(
+          "AddWorklog{Worklog}",
+          JsonText.Write(new { Issue = issueKey, Worklog = body, IsTempoEnabled = false, IsCloud = true }));
       return _sender.SendAsync(_credentials, HttpMethod.Post, GetWorklogPath(issueKey), body, cancellationToken);
     }
 

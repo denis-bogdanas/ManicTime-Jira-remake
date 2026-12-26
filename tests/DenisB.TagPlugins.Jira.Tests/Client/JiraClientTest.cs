@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.OAuth;
 using DenisB.TagPlugins.Jira.Tests.Support;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace DenisB.TagPlugins.Jira.Tests.Client {
@@ -50,6 +51,19 @@ namespace DenisB.TagPlugins.Jira.Tests.Client {
       _cloud.Http.On(HttpMethod.Get, _worklogs).Reply(404, "{}");
       Assert.Empty(await _client.GetWorklogsAsync(
           "TEST-1", CloudStub.Start, CloudStub.Start.AddDays(1), CancellationToken.None));
+    }
+
+    [Fact]
+    [Case("T8-1")]
+    public async Task LogsEachWorklogThatItCreates() {
+      _cloud.Http.On(HttpMethod.Post, _worklogs).Reply(201, "{}");
+      await _client.AddWorklogAsync("TEST-1", CloudStub.Start, 600, "note", CancellationToken.None);
+      Assert.Equal(
+          """
+          AddWorklog{"issue":"TEST-1","worklog":{"timeSpentSeconds":600.0,"started":"2026-01-05T09:00:00.000+0000",
+          "comment":"note"},"isTempoEnabled":false,"isCloud":true}
+          """.ReplaceLineEndings(""),
+          Assert.Single(_cloud.Log.GetLines(LogLevel.Information)));
     }
 
     [Fact]
