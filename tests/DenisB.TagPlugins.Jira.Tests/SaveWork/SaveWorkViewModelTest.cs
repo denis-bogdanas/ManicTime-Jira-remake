@@ -94,9 +94,21 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       Assert.Single(Assert.Single(_dialogs.Reports).Rows);
       Assert.False(dialog.ShowNothingToSave);
 
-      _push.Timeline.Clear();
+      dialog.To = _day.AddDays(1);
+      dialog.From = _day.AddDays(1);
       await dialog.SaveAsync();
       Assert.Single(_dialogs.Reports);
+      Assert.True(dialog.ShowNothingToSave);
+    }
+
+    [Fact]
+    [Case("T5.5-11")]
+    [Case("T5.5-32")]
+    public async Task ShowsTheDeletionsOfADayWithoutJiraTags() {
+      _push.Worklog("PAY-1", "9:00", 30);
+      SaveWorkViewModel dialog = CreateDialog();
+      await dialog.SaveAsync();
+      Assert.Equal(PushAction.Delete, Assert.Single(Assert.Single(_dialogs.Reports).Rows).Action);
       Assert.True(dialog.ShowNothingToSave);
     }
 

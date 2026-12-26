@@ -37,10 +37,10 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       PushPlan plan = await PlanAsync(client, _connections.Get(connectionId), from, to, cancellationToken)
           .ConfigureAwait(false);
 
-      foreach ((string taskKey, JiraWorklog worklog) in plan.Deletions) {
-        await TryAsync(() => client.DeleteWorklogAsync(taskKey, worklog.Id, cancellationToken)).ConfigureAwait(false);
-      }
       var rows = new List<PushRow>();
+      foreach (UserWorklog worklog in plan.Deletions) {
+        rows.Add(await DeleteAsync(client, worklog, cancellationToken).ConfigureAwait(false));
+      }
       foreach (PushStep step in plan.Steps) {
         rows.Add(await SaveAsync(client, step, cancellationToken).ConfigureAwait(false));
       }
@@ -48,6 +48,15 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     }
 
     private static DateTime ToStart(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
+
+    private static async Task<PushRow> DeleteAsync(
+        JiraClient client, UserWorklog saved, CancellationToken cancellationToken) {
+      JiraWorklog worklog = saved.Worklog;
+      Exception? error = await TryAsync(() => client.DeleteWorklogAsync(saved.TaskKey, worklog.Id, cancellationToken))
+          .ConfigureAwait(false);
+      var duration = TimeSpan.FromSeconds(worklog.TimeSpentSeconds);
+      return new PushRow(saved.Day, saved.TaskKey, duration, worklog.Comment, PushAction.Delete) { Error = error };
+    }
 
     private static async Task<PushRow> SaveAsync(
         JiraClient client, PushStep step, CancellationToken cancellationToken) {
@@ -73,8 +82,8 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       }
     }
 
-    /// <summary>Returns the worklogs of the user that start on a day of the range, with the keys of their tasks.</summary>
-    private static async Task<IReadOnlyList<(string TaskKey, JiraWorklog Worklog)>> ReadWorklogsAsync(
+    /// <summary>Returns the worklogs of the user that start on a day of the range.</summary>
+    private static async Task<IReadOnlyList<UserWorklog>> ReadWorklogsAsync(
         JiraClient client,
         string accountId,
         TimeZoneInfo profileTimeZone,
@@ -84,7 +93,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
         CancellationToken cancellationToken) {
       IReadOnlyList<JiraIssue> issues = await SearchAsync(client, PushQuery.FindWorklogs(from, to), cancellationToken)
           .ConfigureAwait(false);
-      var worklogs = new List<(string TaskKey, JiraWorklog Worklog)>();
+      var worklogs = new List<UserWorklog>();
       IEnumerable<string> keys = issues.Select(issue => issue.Key).Concat(taskKeys);
       foreach (string key in keys.Distinct(StringComparer.OrdinalIgnoreCase)) {
         IReadOnlyList<JiraWorklog> all = await client.GetWorklogsAsync(key, cancellationToken).ConfigureAwait(false);
@@ -93,7 +102,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
             where worklog.Author?.AccountId == accountId
             let day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(worklog.Started, profileTimeZone).DateTime)
             where day >= @from && day <= to
-            select (key, worklog));
+            select new UserWorklog(key, day, worklog));
       }
       return worklogs;
     }
@@ -133,7 +142,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
         string query = PushQuery.FindTasks(items.Select(item => item.TaskKey), connection.Settings);
         await SearchAsync(client, query, cancellationToken).ConfigureAwait(false);
       }
-      IReadOnlyList<(string TaskKey, JiraWorklog Worklog)> worklogs = await ReadWorklogsAsync(
+      IReadOnlyList<UserWorklog> worklogs = await ReadWorklogsAsync(
           client, user.AccountId, timeZone, items.Select(item => item.TaskKey), from, to, cancellationToken)
           .ConfigureAwait(false);
       return PushPlan.Create(items.Select(item => (item, WorklogDraft.Create(item, timeZone))), worklogs);

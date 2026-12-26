@@ -4,6 +4,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     /// <summary>The push created a worklog.</summary>
     Add,
 
+    /// <summary>The push deleted a worklog that stands for no work in ManicTime.</summary>
+    Delete,
+
     /// <summary>The push created nothing.</summary>
     Skip,
   }

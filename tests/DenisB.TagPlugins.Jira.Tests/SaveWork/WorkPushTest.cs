@@ -168,7 +168,8 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     [Case("T5.5-13")]
     public async Task KeepsOneOfTwoEqualWorklogs() {
       _stub.Worklog("PAY-1", "9:00", 30).Worklog("PAY-1", "9:00", 30).Tag("9:00", "9:30", null, "#PAY-1");
-      Assert.Equal(PushAction.Skip, Assert.Single((await _stub.PushAsync()).Rows).Action);
+      Assert.Equal(
+          [PushAction.Delete, PushAction.Skip], (await _stub.PushAsync()).Rows.Select(row => row.Action));
       Assert.Equal(["DELETE PAY-1/101"], _stub.Writes);
     }
 
@@ -212,7 +213,10 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     public async Task CreatesOnTheNextPushWhatFailedBefore() {
       _stub.Worklog("PAY-1", "9:00", 60).Tag("9:00", "10:30", null, "#PAY-1");
       StubRoute fault = _stub.Cloud.Http.On(HttpMethod.Post, PushStub.GetWorklogPath("PAY-1")).Reply(500, "broken");
-      Assert.NotNull(Assert.Single((await _stub.PushAsync()).Rows).Error);
+      PushReport report = await _stub.PushAsync();
+      Assert.Equal([PushAction.Delete, PushAction.Add], report.Rows.Select(row => row.Action));
+      Assert.Null(report.Rows[0].Error);
+      Assert.NotNull(report.Rows[1].Error);
       Assert.Empty(_stub.Worklogs);
       _stub.Cloud.Http.Remove(fault);
       Assert.Null(Assert.Single((await _stub.PushAsync()).Rows).Error);
@@ -311,6 +315,33 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
       var item = new WorkItem(DateTime.Parse(day).AddHours(9), TimeSpan.FromHours(1), "PAY-1", null, []);
       WorklogDraft worklog = WorklogDraft.Create(item, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
       Assert.Equal(started, JiraTimeConverter.Format(worklog.Started));
+    }
+
+    [Fact]
+    [Case("T5.5-4")]
+    [Case("T5.5-5")]
+    public async Task ReportsTheDeletedWorklogsFirst() {
+      _stub.Worklog("PAY-1", "33:00", 90, "Fix").Tag("9:00", "9:30", null, "#PAY-2");
+      PushReport report = await _stub.PushAsync(days: 2);
+      var row = new PushRow(PushStub.Day.AddDays(1), "PAY-1", TimeSpan.FromMinutes(90), "Fix", PushAction.Delete);
+      Assert.Equal(row, report.Rows[0]);
+      Assert.Equal((PushAction.Add, "PAY-2"), (report.Rows[1].Action, report.Rows[1].TaskKey));
+    }
+
+    [Fact]
+    [Case("T5.5-22")]
+    [Case("T5.5-32")]
+    public async Task GoesOnAfterAFailedDeletion() {
+      _stub.Worklog("PAY-1", "9:00", 30).Worklog("APP-1", "10:00", 30);
+      StubRoute fault = _stub.Cloud.Http.On(HttpMethod.Delete, PushStub.GetWorklogPath("PAY-1") + "/100");
+      fault.Reply(500, "broken");
+      PushReport report = await _stub.PushAsync();
+      Assert.False(report.HasTaskEntries);
+      Assert.Equal([("PAY-1", true), ("APP-1", false)], report.Rows.Select(row => (row.TaskKey, row.Error != null)));
+      Assert.Equal(["PAY-1 09:00 30"], _stub.Worklogs);
+      _stub.Cloud.Http.Remove(fault);
+      Assert.Null(Assert.Single((await _stub.PushAsync()).Rows).Error);
+      Assert.Empty(_stub.Worklogs);
     }
 
     [Theory]

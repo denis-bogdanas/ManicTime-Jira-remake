@@ -1,5 +1,4 @@
 using System;
-using DenisB.TagPlugins.Jira.Client;
 
 namespace DenisB.TagPlugins.Jira.SaveWork {
   /// <summary>The worklog that stands for a <see cref="WorkItem"/> in Jira.</summary>
@@ -22,13 +21,11 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     }
 
     /// <summary>Tells whether a worklog of the user in Jira equals this one.</summary>
-    /// <param name="taskKey">The key of the task that holds the worklog.</param>
-    /// <param name="worklog">The worklog in Jira.</param>
-    public bool Equals(string taskKey, JiraWorklog worklog) {
-      return string.Equals(TaskKey, taskKey, StringComparison.OrdinalIgnoreCase)
-          && Started == worklog.Started
-          && Seconds == worklog.TimeSpentSeconds
-          && Comment == RemoveBlank(worklog.Comment);
+    public bool IsSavedAs(UserWorklog saved) {
+      return string.Equals(TaskKey, saved.TaskKey, StringComparison.OrdinalIgnoreCase)
+          && Started == saved.Worklog.Started
+          && Seconds == saved.Worklog.TimeSpentSeconds
+          && Comment == RemoveBlank(saved.Worklog.Comment);
     }
 
     /// <summary>

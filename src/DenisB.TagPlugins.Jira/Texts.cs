@@ -18,6 +18,7 @@ namespace DenisB.TagPlugins.Jira {
       ["CapWarning"] = "The import loads only the first {0:N0} tasks.",
       ["ConnectTo"] = "Connect to:",
       ["Day"] = "Day",
+      ["Delete"] = "Delete",
       ["FailedToSave"] = "{0} of {1} Jira Tags failed to save.",
       ["JiraCloud"] = "Jira Cloud",
       ["JiraConnection"] = "Jira connection",
