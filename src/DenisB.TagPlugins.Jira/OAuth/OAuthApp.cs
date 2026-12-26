@@ -16,7 +16,7 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     public static readonly OAuthApp TasksFromJira = new(
         ClientId: "0vqBwe99cXlRDtHj2Q5aAbgS2KcoPb9S",
         ClientSecret: "ATOAkC2rDHRbgBph_dmM82r5imwbApe6m-ak3chx1WdT58k7zCKuBAnrgHsP9PYl2d702ECAD4B5",
-        CallbackPorts: [5071]);
+        CallbackPorts: [5071, 5061]);
 
     /// <summary>What the plugin may do in Jira. The last scope makes Atlassian hand out a refresh token.</summary>
     public const string Scopes = "read:jira-user read:jira-work write:jira-work offline_access";

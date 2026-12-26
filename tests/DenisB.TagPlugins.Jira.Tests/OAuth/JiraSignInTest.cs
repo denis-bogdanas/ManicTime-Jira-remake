@@ -118,7 +118,7 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
 
       var error = await Assert.ThrowsAsync<TimeoutException>(() => signIn);
       Assert.Equal("Jira Authentication Listener did not receive a response in given time", error.Message);
-      AssertPortIsFree();
+      Occupy(0).Close();
     }
 
     [Fact]
@@ -130,7 +130,7 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
 
       var error = await Assert.ThrowsAsync<OperationCanceledException>(() => signIn);
       Assert.Equal("Canceled by user", error.Message);
-      AssertPortIsFree();
+      Occupy(0).Close();
     }
 
     [Fact]
@@ -144,13 +144,40 @@ namespace DenisB.TagPlugins.Jira.Tests.OAuth {
       Assert.Contains(
           "access_denied", await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
       await Assert.ThrowsAsync<JiraApiException>(() => signIn);
-      AssertPortIsFree();
+      Occupy(0).Close();
     }
 
-    private void AssertPortIsFree() {
-      using var listener = new HttpListener();
-      listener.Prefixes.Add(_redirectUri);
+    [Fact]
+    [Case("T2.1-8")]
+    public async Task TakesTheSecondPortWhenTheFirstIsTaken() {
+      using HttpListener other = Occupy(0);
+      Task<UserGrant> signIn = _cloud.SignIn.AuthorizeAsync(_cancel.Token);
+      NameValueCollection authorize = await _cloud.Browser.GetParametersAsync();
+      await _cloud.Browser.ApproveAsync();
+      await signIn;
+
+      Assert.Equal($"http://localhost:{_cloud.App.CallbackPorts[1]}/jiracallback/", authorize["redirect_uri"]);
+      Assert.Equal(authorize["redirect_uri"], (string?)_cloud.Http.Requests[0].Json["redirect_uri"]);
+      Occupy(1).Close();
+    }
+
+    [Fact]
+    [Case("T2.1-9")]
+    [Case("T2.1-12")]
+    public async Task FailsBeforeTheBrowserOpensWhenEveryPortIsTaken() {
+      using HttpListener first = Occupy(0);
+      using HttpListener second = Occupy(1);
+
+      await Assert.ThrowsAsync<InvalidOperationException>(() => _cloud.SignIn.AuthorizeAsync(_cancel.Token));
+      Assert.False(_cloud.Browser.OpenedUrl.IsCompleted);
+    }
+
+    /// <summary>Listens on a callback port of the app. That fails when the port is taken.</summary>
+    private HttpListener Occupy(int index) {
+      var listener = new HttpListener();
+      listener.Prefixes.Add($"http://localhost:{_cloud.App.CallbackPorts[index]}/jiracallback/");
       listener.Start();
+      return listener;
     }
   }
 }

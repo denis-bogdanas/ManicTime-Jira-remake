@@ -16,7 +16,6 @@ namespace DenisB.TagPlugins.Jira {
       services.AddSingleton(JiraEndpoints.Atlassian);
       services.AddSingleton(OAuthApp.TasksFromJira);
       services.AddSingleton<IBrowser, DefaultBrowser>();
-      services.AddSingleton<CallbackListener>();
       services.AddSingleton<AccountClient>();
       services.AddSingleton<JiraSignIn>();
       services.AddSingleton<TokenRefresher>();

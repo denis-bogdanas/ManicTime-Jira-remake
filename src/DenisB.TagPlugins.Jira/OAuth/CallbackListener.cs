@@ -8,19 +8,41 @@ namespace DenisB.TagPlugins.Jira.OAuth {
   /// <summary>
   /// Waits on this computer for the callback of a sign-in, which the browser opens after the user has approved the plugin.
   /// </summary>
-  public class CallbackListener {
+  public sealed class CallbackListener : IDisposable {
     private static readonly TimeSpan _maxWait = TimeSpan.FromMinutes(2);
 
-    private readonly OAuthApp _app;
+    private readonly HttpListener _listener;
     private readonly TimeProvider _timeProvider;
 
-    public CallbackListener(OAuthApp app, TimeProvider timeProvider) {
-      _app = app;
+    private CallbackListener(HttpListener listener, string redirectUri, TimeProvider timeProvider) {
+      _listener = listener;
+      RedirectUri = redirectUri;
       _timeProvider = timeProvider;
     }
 
-    /// <summary>The callback URL that the authorize request names.</summary>
-    public string RedirectUri => $"http://localhost:{_app.CallbackPorts[0]}/jiracallback/";
+    /// <summary>The callback URL on which the listener waits.</summary>
+    public string RedirectUri { get; }
+
+    /// <summary>
+    /// Starts to listen on the first free callback port of an app. Throws an <see cref="InvalidOperationException"/>
+    /// when other programs hold all of them.
+    /// </summary>
+    public static CallbackListener Start(OAuthApp app, TimeProvider timeProvider) {
+      foreach (int port in app.CallbackPorts) {
+        string redirectUri = $"http://localhost:{port}/jiracallback/";
+        var listener = new HttpListener();
+        listener.Prefixes.Add(redirectUri);
+        try {
+          listener.Start();
+          return new CallbackListener(listener, redirectUri, timeProvider);
+        } catch (HttpListenerException) {
+          listener.Close();
+        }
+      }
+      throw new InvalidOperationException(
+          "The sign-in needs one of these ports, and other programs use all of them: "
+              + $"{string.Join(", ", app.CallbackPorts)}. Close one of these programs and try again.");
+    }
 
     /// <summary>
     /// Waits for the callback with a state, for two minutes at most, answers it and returns the code that it carries.
@@ -28,19 +50,16 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     /// when no callback arrives, and an <see cref="OperationCanceledException"/> when the user cancels the wait.
     /// </summary>
     public async Task<string?> WaitForCodeAsync(string state, CancellationToken cancellationToken) {
-      using var listener = new HttpListener();
-      listener.Prefixes.Add(RedirectUri);
-      listener.Start();
       using var timeout = new CancellationTokenSource(_maxWait, _timeProvider);
       using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
       HttpListenerContext context;
       try {
-        context = await listener.GetContextAsync().WaitAsync(stop.Token).ConfigureAwait(false);
+        context = await _listener.GetContextAsync().WaitAsync(stop.Token).ConfigureAwait(false);
         while (context.Request.QueryString["code"] != null && context.Request.QueryString["state"] != state) {
           await AnswerAsync(
               context.Response, HttpStatusCode.BadRequest, CreatePage("This page belongs to no sign-in."))
               .ConfigureAwait(false);
-          context = await listener.GetContextAsync().WaitAsync(stop.Token).ConfigureAwait(false);
+          context = await _listener.GetContextAsync().WaitAsync(stop.Token).ConfigureAwait(false);
         }
       } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
         throw new OperationCanceledException("Canceled by user", cancellationToken);
@@ -58,6 +77,9 @@ namespace DenisB.TagPlugins.Jira.OAuth {
       }
       return context.Request.QueryString["code"];
     }
+
+    /// <summary>Stops the listener and frees the port.</summary>
+    public void Dispose() => _listener.Close();
 
     private static string CreatePage(string text) {
       return $"""

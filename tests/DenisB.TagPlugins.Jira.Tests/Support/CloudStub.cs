@@ -23,10 +23,10 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     private readonly TestHttpSender _httpSender = new();
 
     public CloudStub() {
-      App = new OAuthApp("client", "secret", [HttpStub.FindFreePort()]);
+      App = new OAuthApp("client", "secret", [HttpStub.FindFreePort(), HttpStub.FindFreePort()]);
       AccountClient = new AccountClient(App, Http.Endpoints, _httpSender);
       SignIn = new JiraSignIn(
-          App, Http.Endpoints, Browser, new CallbackListener(App, Clock), AccountClient, Clock);
+          App, Http.Endpoints, Browser, AccountClient, Clock);
       Connections = new JiraConnections(Store);
       RequestSender = new JiraRequestSender(
           Http.Endpoints, _httpSender, new TokenRefresher(AccountClient, SignIn, Clock), Clock);
@@ -54,7 +54,7 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
     /// <summary>The stored connections, as the plugin sees them.</summary>
     public JiraConnections Connections { get; }
 
-    /// <summary>The OAuth app. Its callback port is free.</summary>
+    /// <summary>The OAuth app. Its two callback ports are free.</summary>
     public OAuthApp App { get; }
 
     /// <summary>The requests of a sign-in.</summary>

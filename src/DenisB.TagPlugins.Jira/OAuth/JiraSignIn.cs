@@ -14,7 +14,6 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     private readonly OAuthApp _app;
     private readonly JiraEndpoints _endpoints;
     private readonly IBrowser _browser;
-    private readonly CallbackListener _listener;
     private readonly AccountClient _accountClient;
     private readonly TimeProvider _timeProvider;
 
@@ -22,13 +21,11 @@ namespace DenisB.TagPlugins.Jira.OAuth {
         OAuthApp app,
         JiraEndpoints endpoints,
         IBrowser browser,
-        CallbackListener listener,
         AccountClient accountClient,
         TimeProvider timeProvider) {
       _app = app;
       _endpoints = endpoints;
       _browser = browser;
-      _listener = listener;
       _accountClient = accountClient;
       _timeProvider = timeProvider;
     }
@@ -38,12 +35,12 @@ namespace DenisB.TagPlugins.Jira.OAuth {
     /// </summary>
     public async Task<UserGrant> AuthorizeAsync(CancellationToken cancellationToken) {
       var secrets = new SignInSecrets();
-      string redirectUri = _listener.RedirectUri;
-      _browser.Open(CreateAuthorizeUrl(redirectUri, secrets));
-      string? code = await _listener.WaitForCodeAsync(secrets.State, cancellationToken).ConfigureAwait(false);
+      using var listener = CallbackListener.Start(_app, _timeProvider);
+      _browser.Open(CreateAuthorizeUrl(listener.RedirectUri, secrets));
+      string? code = await listener.WaitForCodeAsync(secrets.State, cancellationToken).ConfigureAwait(false);
 
       TokenAnswer tokens = await _accountClient
-          .ExchangeCodeAsync(code, secrets.Verifier, redirectUri, cancellationToken)
+          .ExchangeCodeAsync(code, secrets.Verifier, listener.RedirectUri, cancellationToken)
           .ConfigureAwait(false);
       DateTime expiresAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(tokens.ExpiresIn);
       IReadOnlyList<JiraSite> sites = await _accountClient.GetSitesAsync(tokens.AccessToken, cancellationToken)
