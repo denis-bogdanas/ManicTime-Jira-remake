@@ -312,7 +312,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     [InlineData("2026-07-08", "America/New_York", "2026-07-08T09:00:00.000-0400")]
     [InlineData("2026-07-08", "Europe/Bucharest", "2026-07-08T09:00:00.000+0300")]
     public void StartsAtTheSameWallClockTime(string day, string timeZone, string started) {
-      var item = new WorkItem(DateTime.Parse(day).AddHours(9), TimeSpan.FromHours(1), "PAY-1", null, []);
+      var item = new WorkItem(DateTime.Parse(day).AddHours(9), TimeSpan.FromHours(1), ["PAY-1"], null, []);
       WorklogDraft worklog = WorklogDraft.Create(item, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
       Assert.Equal(started, JiraTimeConverter.Format(worklog.Started));
     }
@@ -368,6 +368,19 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     }
 
     [Fact]
+    [Case("T5.3-17")]
+    public async Task KeepsTheWorklogsOfAnEntryWithTwoJiraTags() {
+      _stub.Worklog("PAY-1", "23:30", 30).Worklog("PAY-1", "24:00", 30).Worklog("APP-1", "9:00", 30);
+      _stub.Tag("23:30", "24:30", null, "#pay-1 One", "#APP-1 Two").Tag("8:00", "8:30", null, "#APP-1");
+      PushReport report = await _stub.PushAsync(days: 2);
+      Assert.Equal(
+          [("APP-1", null), ("pay-1, APP-1", SkipReason.SeveralTasks), ("pay-1, APP-1", SkipReason.SeveralTasks)],
+          report.Rows.Select(row => (row.TaskKey, row.SkipReason)).OrderBy(row => row.SkipReason != null));
+      Assert.Equal(["POST APP-1"], _stub.Writes);
+      Assert.Contains("('app-1')", PushStub.GetQuery(Assert.Single(_stub.KeyLookups)));
+    }
+
+    [Fact]
     [Case("T5.3-15")]
     public async Task UsesTheKeyAsJiraReturnsIt() {
       _stub.Worklog("PAY-2", "9:00", 30).Tag("9:00", "9:30", null, "#pay-1").Tag("9:00", "9:30", null, "#Pay-2");
@@ -393,7 +406,7 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
     [InlineData(629, 10)]
     [InlineData(640, 11)]
     public void SendsWholeMinutes(double seconds, int minutes) {
-      var item = new WorkItem(PushStub.ToTime("9:00"), TimeSpan.FromSeconds(seconds), "PAY-1", null, []);
+      var item = new WorkItem(PushStub.ToTime("9:00"), TimeSpan.FromSeconds(seconds), ["PAY-1"], null, []);
       Assert.Equal(minutes * 60, WorklogDraft.Create(item, TimeZoneInfo.Utc).Seconds);
     }
   }

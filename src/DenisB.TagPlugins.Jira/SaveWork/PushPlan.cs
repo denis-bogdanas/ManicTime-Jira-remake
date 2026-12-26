@@ -39,7 +39,7 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
 
     /// <summary>Returns the keys of the tasks that work names which cannot be saved.</summary>
     public static HashSet<string> FindUnsavableTasks(IEnumerable<WorkItem> work) {
-      IEnumerable<string> keys = work.Where(item => item.SkipReason != null).Select(item => item.TaskKey);
+      IEnumerable<string> keys = work.Where(item => item.SkipReason != null).SelectMany(item => item.TaskKeys);
       return keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
   }

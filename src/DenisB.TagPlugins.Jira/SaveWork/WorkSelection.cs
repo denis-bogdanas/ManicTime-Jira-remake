@@ -16,11 +16,13 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
       return [
         .. from entry in entries
            where startingTags.All(tag => entry.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-           let key = TaskTag.FindKey(entry.Tags)
-           where key != null
+           let keys = TaskTag.FindKeys(entry.Tags)
+           where keys.Count > 0
            from part in SplitByDay(entry)
            where DateOnly.FromDateTime(part.Start) >= @from && DateOnly.FromDateTime(part.Start) <= to
-           select new WorkItem(part.Start, part.End - part.Start, key, entry.Note, entry.Tags),
+           select new WorkItem(part.Start, part.End - part.Start, keys, entry.Note, entry.Tags) {
+             SkipReason = keys.Count > 1 ? SkipReason.SeveralTasks : null,
+           },
       ];
     }
 

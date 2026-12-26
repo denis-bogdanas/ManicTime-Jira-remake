@@ -87,18 +87,21 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     /// </summary>
     private static async Task<IReadOnlyList<WorkItem>> LookUpTasksAsync(
         JiraClient client, IReadOnlyList<WorkItem> work, CancellationToken cancellationToken) {
-      if (work.Count == 0) {
+      string[] wantedKeys = [.. work.Where(item => item.SkipReason == null).Select(item => item.TaskKey)];
+      if (wantedKeys.Length == 0) {
         // Jira refuses a query with an empty list of keys.
         return work;
       }
-      string query = PushQuery.FindTasks(work.Select(item => item.TaskKey));
+      string query = PushQuery.FindTasks(wantedKeys);
       IReadOnlyList<JiraIssue> issues = await SearchAsync(client, query, cancellationToken).ConfigureAwait(false);
       ILookup<string, string> keys = issues.ToLookup(
           issue => issue.Key, issue => issue.Key, StringComparer.OrdinalIgnoreCase);
       return [
-        .. work.Select(item => keys[item.TaskKey].FirstOrDefault() is string key
-            ? item with { TaskKey = key }
-            : item with { SkipReason = SkipReason.TaskNotReturned }),
+        .. from item in work
+           let key = keys[item.TaskKey].FirstOrDefault()
+           select item.SkipReason != null ? item
+               : key != null ? item with { TaskKeys = [key] }
+               : item with { SkipReason = SkipReason.TaskNotReturned },
       ];
     }
 

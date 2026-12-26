@@ -21,8 +21,11 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
           ? string.Format(CultureInfo.CurrentCulture, Texts.Get("FailedToSave"), failures, Rows.Count)
           : Texts.Get("AllSaved");
       OpenTaskCommand = CreateCommand(row => {
-        if (!string.IsNullOrEmpty(siteUrl)) {
-          browser.Open($"{siteUrl.TrimEnd('/')}/browse/{row.TaskKey}");
+        if (string.IsNullOrEmpty(siteUrl)) {
+          return;
+        }
+        foreach (string key in row.TaskKey.Split(", ")) {
+          browser.Open($"{siteUrl.TrimEnd('/')}/browse/{key}");
         }
       });
       ShowReasonCommand = CreateCommand(row => dialogs.ShowInformation(WindowHost, Texts.Get($"{row.SkipReason}")));

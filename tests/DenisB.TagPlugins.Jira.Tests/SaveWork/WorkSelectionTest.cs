@@ -27,15 +27,20 @@ namespace DenisB.TagPlugins.Jira.Tests.SaveWork {
 
     [Theory]
     [Case("T5.3-2")]
+    [InlineData("", "")]
     [InlineData("PAY-1", "#PAY-1 text")]
     [InlineData("PAY-1", "Payments", "#PAY-1 \"Summary - with a dash\"")]
     [InlineData("pay-1", "#pay-1")]
-    [InlineData(null, "#PAY-1", "#PAY-2")]
-    [InlineData(null, "#PAY-1", "#urgent")]
-    [InlineData(null, "#nokey")]
-    [InlineData(null, "PAY-1")]
-    public void ReadsTheKeyFromTheOnlyJiraTag(string? key, params string[] tags) {
-      Assert.Equal(key, TaskTag.FindKey(tags));
+    [InlineData("PAY-1 PAY-2", "#PAY-1", "#PAY-2")]
+    [InlineData("PAY-1", "#PAY-1", "#urgent", "#work-life")]
+    [InlineData("A_2B-10", "#A_2B-10")]
+    [InlineData("", "#nokey")]
+    [InlineData("", "PAY-1")]
+    [InlineData("", "#PAY-1x")]
+    [InlineData("", "#PAY-")]
+    [InlineData("", "# PAY-1")]
+    public void ReadsTheKeysFromTheJiraTags(string keys, params string[] tags) {
+      Assert.Equal(keys, string.Join(" ", TaskTag.FindKeys(tags)));
     }
 
     [Fact]

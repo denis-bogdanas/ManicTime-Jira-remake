@@ -6,5 +6,8 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
 
     /// <summary>Jira did not return the task.</summary>
     TaskNotReturned,
+
+    /// <summary>The tags name more than one task.</summary>
+    SeveralTasks,
   }
 }

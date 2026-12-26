@@ -1,17 +1,24 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace DenisB.TagPlugins.Jira.SaveWork {
-  /// <summary>Reads the key of a task from the tags of a tag entry.</summary>
-  public static class TaskTag {
-    /// <summary>
-    /// Returns the key in the only tag that starts with <c>#</c>, or null when there is no such tag, more than one, or
-    /// one that names no task. The key is the first word of the tag, so the text after it does not matter.
-    /// </summary>
-    public static string? FindKey(IReadOnlyList<string> tags) {
-      string[] words = [.. tags.Where(tag => tag.StartsWith('#')).Select(tag => tag.Split(' ')[0])];
-      return words.Length == 1 && words[0].Contains('-', StringComparison.Ordinal) ? words[0][1..] : null;
+  /// <summary>
+  /// The tags that name a task. Such a tag starts with <c>#</c> and the key of the task, and any text may follow. Other
+  /// tags that start with <c>#</c> have no meaning for the plugin.
+  /// </summary>
+  public static partial class TaskTag {
+    /// <summary>Returns the key in each tag that names a task.</summary>
+    public static IReadOnlyList<string> FindKeys(IEnumerable<string> tags) {
+      return [
+        .. from tag in tags
+           let match = Pattern().Match(tag)
+           where match.Success
+           select match.Groups[1].Value,
+      ];
     }
+
+    [GeneratedRegex(@"^#([A-Za-z][A-Za-z0-9_]*-[0-9]+)(?:\s|$)")]
+    private static partial Regex Pattern();
   }
 }

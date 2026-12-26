@@ -37,6 +37,8 @@ namespace DenisB.TagPlugins.Jira {
       ["SelectAll"] = "Select all",
       ["SelectionCount"] = "({0}/{1} selected)",
       ["ShowTasks"] = "Show tasks",
+      ["SeveralTasks"] = "The tag names more than one task. Leave only one of them in the tag, and save again. The "
+          + "worklogs that the tasks have in Jira stay as they are.",
       ["Skip"] = "Skip",
       ["Task"] = "Task",
       ["TaskNotReturned"] = "Jira did not return the task. Either it does not exist, or you may not see it or log work "
