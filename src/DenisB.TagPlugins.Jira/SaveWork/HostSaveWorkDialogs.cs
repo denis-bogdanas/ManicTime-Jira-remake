@@ -25,6 +25,9 @@ namespace DenisB.TagPlugins.Jira.SaveWork {
     }
 
     /// <inheritdoc />
-    public void ShowError(Window? owner, Exception error) => ViewHelper.ShowError(owner, error);
+    public void ShowError(Window? owner, Exception error) {
+      using var viewModel = new PushErrorViewModel(error);
+      ViewHelper.ShowViewModelWindow(owner, viewModel);
+    }
   }
 }

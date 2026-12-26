@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -43,6 +45,25 @@ namespace DenisB.TagPlugins.Jira.Client {
     /// </summary>
     public string GetContent() {
       return (int)StatusCode is >= 200 and < 300 ? Content : throw new JiraApiException(this);
+    }
+
+    /// <summary>Returns the message of an answer that reports an error, or the content when it has no known form.</summary>
+    public string GetErrorMessage() {
+      try {
+        if (JsonNode.Parse(Content) is JsonObject body) {
+          IEnumerable<JsonNode?> texts = [
+            .. body["errorMessages"] as JsonArray ?? [],
+            .. (body["errors"] as JsonObject ?? []).Select(error => error.Value),
+            body["message"],
+            body["error_description"],
+          ];
+          string message = string.Join(" ", texts.Where(text => text != null));
+          return message.Length > 0 ? message : Content;
+        }
+      } catch (JsonException) {
+        // The content is no JSON, such as the page of a proxy server.
+      }
+      return Content;
     }
 
     private static bool IsCaptchaRequired(HttpResponseMessage response) {
