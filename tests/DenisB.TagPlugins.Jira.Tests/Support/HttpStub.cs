@@ -59,6 +59,13 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
       return [.. Requests.Where(request => request.Method == method.Method && request.Path == path)];
     }
 
+    /// <summary>Returns a port on which no program listens.</summary>
+    public static int FindFreePort() {
+      using var socket = new TcpListener(IPAddress.Loopback, 0);
+      socket.Start();
+      return ((IPEndPoint)socket.LocalEndpoint).Port;
+    }
+
     /// <inheritdoc />
     public void Dispose() => _listener.Close();
 
@@ -74,12 +81,6 @@ namespace DenisB.TagPlugins.Jira.Tests.Support {
           // Another process took the port in the meantime.
         }
       }
-    }
-
-    private static int FindFreePort() {
-      using var socket = new TcpListener(IPAddress.Loopback, 0);
-      socket.Start();
-      return ((IPEndPoint)socket.LocalEndpoint).Port;
     }
 
     private static async Task<RecordedRequest> ReadRequestAsync(HttpListenerRequest request) {
