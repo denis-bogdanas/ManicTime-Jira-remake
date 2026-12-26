@@ -38,8 +38,29 @@ namespace DenisB.TagPlugins.Jira.Tests {
       _cloud.Http.On(HttpMethod.Post, _searchPath)
           .Reply(200, CreatePage(null, ("PAY-1", "Comma, test \\\"q\\\" end", "Pay, ments")));
       Import(_settings);
-      Assert.Equal(["Pay ments", "#PAY-1 Comma test \"q\" end"], _cache.Updates[0][0].Tags);
+      Assert.Equal(["Pay ments", "#PAY-1 \"Comma test \\\"q\\\" end\""], _cache.Updates[0][0].Tags);
       Assert.False(_cache.Updates[0][0].IsApproved);
+    }
+
+    [Fact]
+    [Case("T4-13")]
+    public void WritesTheSummaryAsJsonText() {
+      _cloud.Http.On(HttpMethod.Post, _searchPath).Reply(200, CreatePage(
+          null,
+          ("PAY-1", "a \\\"b\\\" c", "Test, one"),
+          ("PAY-2", "C:\\\\temp", "Test, one"),
+          ("PAY-3", "x, y", "Test, one"),
+          ("PAY-4", "\u00dcn\u00efcode \u2713 it's a/b", "Test, one"),
+          ("PAY-5", "a\\tb", "Test, one")));
+      Import(_settings);
+      string[] expected = [
+        "Test one, #PAY-1 \"a \\\"b\\\" c\"",
+        "Test one, #PAY-2 \"C:\\\\temp\"",
+        "Test one, #PAY-3 \"x y\"",
+        "Test one, #PAY-4 \"\u00dcn\u00efcode \u2713 it's a/b\"",
+        "Test one, #PAY-5 \"a\\tb\"",
+      ];
+      Assert.Equal(expected, _cache.Tags);
     }
 
     [Fact]
@@ -69,7 +90,7 @@ namespace DenisB.TagPlugins.Jira.Tests {
           .Reply(200, CreatePage(null, ("PAY-2", "Two", "Payments")));
       Import(_settings);
       _instance!.RefreshAndStartTimer();
-      Assert.Equal(["Payments, #PAY-2 Two"], _cache.Tags);
+      Assert.Equal(["Payments, #PAY-2 \"Two\""], _cache.Tags);
     }
 
     [Fact]
@@ -79,7 +100,7 @@ namespace DenisB.TagPlugins.Jira.Tests {
           .Reply(200, CreatePage("page-2", ("PAY-1", "One", "Payments")))
           .Reply(200, CreatePage(null, ("PAY-2", "Two", "Payments")));
       Import(_settings);
-      Assert.Equal(["Payments, #PAY-1 One", "Payments, #PAY-2 Two"], _cache.Tags);
+      Assert.Equal(["Payments, #PAY-1 \"One\"", "Payments, #PAY-2 \"Two\""], _cache.Tags);
       Assert.Equal("page-2", (string?)_searches[1].Json["nextPageToken"]);
     }
 
@@ -146,7 +167,7 @@ namespace DenisB.TagPlugins.Jira.Tests {
 
       Assert.Equal(2, _searches.Count);
       Assert.StartsWith("project in ('APP')", (string?)_searches[1].Json["jql"]);
-      Assert.Equal(["#PAY-1 One", "#APP-1 Two"], _cache.Updates.Select(update => update[0].Tags[1]));
+      Assert.Equal(["#PAY-1 \"One\"", "#APP-1 \"Two\""], _cache.Updates.Select(update => update[0].Tags[1]));
     }
 
     [Theory]

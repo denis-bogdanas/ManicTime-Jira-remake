@@ -7,6 +7,7 @@ using DenisB.TagPlugins.Jira.Client;
 using DenisB.TagPlugins.Jira.Settings;
 using Finkit.ManicTime.Common.TagSources;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 
 namespace DenisB.TagPlugins.Jira {
   /// <summary>Loads the tasks of a connection and turns them into tags.</summary>
@@ -57,9 +58,15 @@ namespace DenisB.TagPlugins.Jira {
       return items;
     }
 
+    /// <summary>
+    /// Returns the item of a task with its two tags: the name of the project, and the key of the task with its summary.
+    /// The summary stands in the tag as JSON text, in double quotes, as Newtonsoft.Json writes a string. ManicTime's own
+    /// Jira plugin builds the tag in this way, and a task has to have the same tag with both plugins.
+    /// </summary>
     private static TagSourceItem CreateItem(JiraIssue issue) {
+      string summary = JsonConvert.SerializeObject(issue.Fields.Summary);
       return new TagSourceItem {
-        Tags = [RemoveCommas(issue.Fields.Project.Name), RemoveCommas($"#{issue.Key} {issue.Fields.Summary}")],
+        Tags = [RemoveCommas(issue.Fields.Project.Name), RemoveCommas($"#{issue.Key} {summary}")],
         IsApproved = false,
       };
     }
