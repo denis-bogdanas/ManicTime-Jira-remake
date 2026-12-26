@@ -5,5 +5,6 @@
   "Description": "Imports Jira tasks as tags and saves tagged time to Jira as worklogs. An independent plugin, not made by ManicTime.",
   "Type": "TagSource",
   "LicenseType": "Professional",
+  "HelpUrl": "https://github.com/denis-bogdanas/ManicTime-Jira-remake#readme",
   "AssemblyName": "DenisB.TagPlugins.Jira.dll"
 }
